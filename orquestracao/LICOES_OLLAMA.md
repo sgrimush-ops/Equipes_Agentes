@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `8`
-- **Total de Lições Ensinadas pela IA Online**: `12`
-- **Última Atualização**: `21/11/2026 12:14:32`
+- **Total de Tarefas Executadas pelo Ollama**: `9`
+- **Total de Lições Ensinadas pela IA Online**: `13`
+- **Última Atualização**: `23/11/2026 16:46:19`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ollama.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -85,3 +85,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **No pandas 2.x acumular dicionarios em lista e construir pd.DataFrame(lista) no final; em relatorios HTML estaticos embutir CSS e JS inline no proprio arquivo**
 - ❌ **Como NÃO fazer**: `df = df.append({...}, ignore_index=True)`
 - ✅ **Como FAZER**: `registros.append({...}); df = pd.DataFrame(registros)`
+
+### 📌 Lição #13 — Categoria: `PYTHON` (2026-11-23 16:46:19)
+- **Erro Identificado na Revisão**: Merge sem suffixes e sem indicator gerando KeyError e classificacao errada de STATUS
+- **Regra Definitiva Aprendida**: **Em pd.merge(..., how='outer') para comparar atual x anterior, use sempre suffixes=('_ATUAL', '_ANT') e indicator=True, mapeando _merge para NOVO/SAIU/PERMANECE**
+- ❌ **Como NÃO fazer**: `merged_df = pd.merge(df_txt, df_xlsx, on=['CODIGO', 'LOJA'], how='outer'); merged_df['ESTOQUE'].fillna(0)`
+- ✅ **Como FAZER**: `merged = pd.merge(df_atual, df_ant, on=['CODIGO', 'LOJA'], how='outer', suffixes=('_ATUAL', '_ANT'), indicator=True)`

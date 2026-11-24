@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 8,
-  "total_licoes": 12,
+  "total_execucoes": 9,
+  "total_licoes": 13,
   "licoes": [
     {
       "id": 1,
@@ -109,6 +109,15 @@
       "regra_aprendida": "No pandas 2.x acumular dicionarios em lista e construir pd.DataFrame(lista) no final; em relatorios HTML estaticos embutir CSS e JS inline no proprio arquivo",
       "exemplo_errado": "df = df.append({...}, ignore_index=True)",
       "exemplo_correto": "registros.append({...}); df = pd.DataFrame(registros)"
+    },
+    {
+      "id": 13,
+      "data": "2026-11-23 16:46:19",
+      "categoria": "python",
+      "erro_observado": "Merge sem suffixes e sem indicator gerando KeyError e classificacao errada de STATUS",
+      "regra_aprendida": "Em pd.merge(..., how='outer') para comparar atual x anterior, use sempre suffixes=('_ATUAL', '_ANT') e indicator=True, mapeando _merge para NOVO/SAIU/PERMANECE",
+      "exemplo_errado": "merged_df = pd.merge(df_txt, df_xlsx, on=['CODIGO', 'LOJA'], how='outer'); merged_df['ESTOQUE'].fillna(0)",
+      "exemplo_correto": "merged = pd.merge(df_atual, df_ant, on=['CODIGO', 'LOJA'], how='outer', suffixes=('_ATUAL', '_ANT'), indicator=True)"
     }
   ]
 }

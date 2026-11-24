@@ -2,6 +2,48 @@
 import pandas as pd
 from datetime import datetime
 import os
+import sys
+
+
+def confirmar_query_desatualizado(caminho_arquivo: str) -> bool:
+    """Verifica se query.txt é de dias anteriores e pede confirmação para continuar."""
+    if not os.path.exists(caminho_arquivo):
+        print(f"[ERRO] Arquivo não encontrado: {caminho_arquivo}")
+        return False
+
+    data_mod = datetime.fromtimestamp(os.path.getmtime(caminho_arquivo))
+    hoje = datetime.now().date()
+    if data_mod.date() >= hoje:
+        return True
+
+    aviso = (
+        f"ATENÇÃO: O arquivo 'query.txt' foi atualizado em "
+        f"{data_mod.strftime('%d/%m/%Y às %H:%M:%S')}, "
+        f"que é anterior ao dia atual ({hoje.strftime('%d/%m/%Y')})."
+    )
+    print(f"\n[ALERTA] {aviso}")
+
+    if sys.stdin and sys.stdin.isatty():
+        resposta = input("Deseja gerar o script mesmo assim? (S/N): ").strip().upper()
+        return resposta in {"S", "SIM"}
+
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        continuar = messagebox.askyesno(
+            "Arquivo query.txt desatualizado",
+            f"{aviso}\n\nDeseja gerar os arquivos mesmo assim?",
+            parent=root,
+        )
+        root.destroy()
+        return bool(continuar)
+    except Exception:
+        return False
+
 
 # Descobre o diretório real onde o data.py está localizado na máquina
 base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -11,6 +53,10 @@ data_hoje = datetime.now().strftime('%d_%m_%Y')
 
 # 1. Carregar os arquivos query txt do mesmo diretório
 arquivo_origem = os.path.join(base_dir, 'query.txt')
+if not confirmar_query_desatualizado(arquivo_origem):
+    print("[CANCELADO] Execução cancelada pelo usuário.")
+    sys.exit(0)
+
 df_query = pd.read_csv(arquivo_origem, sep=';', encoding='latin1')
 
 # 2. Sanitizar e Salvar o resultado
