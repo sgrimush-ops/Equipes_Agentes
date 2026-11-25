@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `15`
-- **Total de Lições Ensinadas pela IA Online**: `18`
-- **Última Atualização**: `25/11/2026 16:24:21`
+- **Total de Tarefas Executadas pelo Ollama**: `17`
+- **Total de Lições Ensinadas pela IA Online**: `19`
+- **Última Atualização**: `25/11/2026 17:06:20`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ollama.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -121,3 +121,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Unificar CTEs intermediarias redundantes em CTE_BASE, CTE_CLASSIFICADA e CTE_TOTAIS para reduzir tamanho e scans, mantendo espelhamento fiel entre consulta_acordos_verbas_data_mov_filtro.sql e consulta_acordos_verbas_data_mov_sem_var.sql.**
 - ❌ **Como NÃO fazer**: `Criar CTE_VALORES_PRE + CTE_BASE, CTE_CLASSIFICADA_PRE + CTE_CLASSIFICADA e CTE_TOTAIS_VALORES + CTE_TOTAIS_PARCELAS separadas.`
 - ✅ **Como FAZER**: `Unificar em CTE_BASE (SELECT DISTINCT direto do JOIN), CTE_CLASSIFICADA (com ROW_NUMBER direto) e CTE_TOTAIS (agrupando valores e parcelas juntos).`
+
+### 📌 Lição #19 — Categoria: `SQL` (2026-11-25 16:47:49)
+- **Erro Identificado na Revisão**: ORA-00904: EMP.NOMERAZAO invalid identifier ao consultar nome da empresa diretamente em CONSINCO.GE_EMPRESA
+- **Regra Definitiva Aprendida**: **CONSINCO.GE_EMPRESA nao possui coluna NOMERAZAO; para obter o nome/razao social da loja, cruzar GE_EMPRESA.SEQPESSOA = GE_PESSOA.SEQPESSOA e projetar GE_PESSOA.NOMERAZAO**
+- ❌ **Como NÃO fazer**: `LEFT JOIN CONSINCO.GE_EMPRESA EMP ON E.NROEMPRESA = EMP.NROEMPRESA -> SELECT EMP.NOMERAZAO`
+- ✅ **Como FAZER**: `LEFT JOIN CONSINCO.GE_EMPRESA EMP ON E.NROEMPRESA = EMP.NROEMPRESA LEFT JOIN CONSINCO.GE_PESSOA GP ON EMP.SEQPESSOA = GP.SEQPESSOA -> SELECT GP.NOMERAZAO`

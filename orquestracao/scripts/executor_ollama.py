@@ -64,7 +64,10 @@ OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 ISMA_URL = os.environ.get("ISMA_URL", "").strip()
 ISMA_USER = os.environ.get("ISMA_USER", "").strip()
 ISMA_PASSWORD = os.environ.get("ISMA_PASSWORD", "").strip()
-ISMA_MODEL = os.environ.get("ISMA_MODEL", "local").strip() or "local"
+ISMA_MODEL = os.environ.get("ISMA_MODEL", "gpt-6.2-sol").strip() or "gpt-6.2-sol"
+ISMA_FALLBACK_MODELS = [
+    m.strip() for m in os.environ.get("ISMA_FALLBACK_MODELS", "gemini-argon,local").split(",") if m.strip()
+]
 ISMA_VERIFY_SSL = os.environ.get("ISMA_VERIFY_SSL", "false").strip().lower() in ("1", "true", "yes", "sim")
 
 # Roteamento inteligente de modelos instalados localmente por categoria
@@ -297,12 +300,19 @@ def chamar_isma(
     modelo: Optional[str] = None,
     timeout: int = 120
 ) -> Dict[str, Any]:
-    """Envia a tarefa planejada pela IA Online para execução no servidor ISMA (4 GPUs)."""
+    """Envia a tarefa planejada pela IA Online para o servidor ISMA com cascata de modelos."""
     if not isma_configurado():
         raise RuntimeError("ISMA não configurado (defina ISMA_URL, ISMA_USER e ISMA_PASSWORD no .env).")
 
     cat = categoria.lower()
-    modelo_escolhido = modelo or ISMA_MODEL
+    if modelo:
+        fila_modelos = [modelo]
+    else:
+        fila_modelos = []
+        for m in [ISMA_MODEL, *ISMA_FALLBACK_MODELS]:
+            if m and m not in fila_modelos:
+                fila_modelos.append(m)
+
     system_prompt = montar_system_prompt(cat)
     base = ISMA_URL.rstrip("/")
 
@@ -310,56 +320,65 @@ def chamar_isma(
     inicio = time.time()
     csrf = _autenticar_isma(opener, timeout=min(timeout, 20))
 
-    payload = {
-        "messages": [
-            {
-                "role": "user",
-                "content": f"[INSTRUÇÕES DE SISTEMA E REGRAS OBRIGATÓRIAS]\n{system_prompt}\n\n[TAREFA]\n{prompt}"
-            }
-        ],
-        "model_choice": modelo_escolhido,
-        "review": False
-    }
-    req_chat = urllib.request.Request(
-        f"{base}/portal/chat",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "X-ISMA-CSRF": csrf,
-            "User-Agent": "EquipesAgentes-Orquestrador/1.0"
-        },
-        method="POST"
-    )
+    ultimo_erro: Optional[Exception] = None
+    for idx, modelo_escolhido in enumerate(fila_modelos):
+        if idx > 0:
+            print(f"🔄 [ISMA] Tentando próximo modelo na cascata: {modelo_escolhido}...")
 
-    try:
-        with opener.open(req_chat, timeout=timeout) as resp:
-            dados_resp = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        detalhe = e.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Erro HTTP {e.code} no ISMA: {detalhe}")
-    except urllib.error.URLError as e:
-        raise RuntimeError(f"Falha ao conectar no ISMA em {ISMA_URL}: {e}")
+        payload = {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": f"[INSTRUÇÕES DE SISTEMA E REGRAS OBRIGATÓRIAS]\n{system_prompt}\n\n[TAREFA]\n{prompt}"
+                }
+            ],
+            "model_choice": modelo_escolhido,
+            "review": False
+        }
+        req_chat = urllib.request.Request(
+            f"{base}/portal/chat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "X-ISMA-CSRF": csrf,
+                "User-Agent": "EquipesAgentes-Orquestrador/1.0"
+            },
+            method="POST"
+        )
 
-    duracao = round(time.time() - inicio, 2)
-    conteudo = dados_resp.get("answer", "").strip()
-    usage = dados_resp.get("usage", {})
-    tokens_prompt = int(usage.get("prompt_tokens", 0) or 0)
-    tokens_gerados = int(usage.get("completion_tokens", 0) or 0)
-    total_tokens = int(usage.get("total_tokens", tokens_prompt + tokens_gerados) or 0)
+        try:
+            with opener.open(req_chat, timeout=timeout) as resp:
+                dados_resp = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            detalhe = e.read().decode("utf-8", errors="replace")
+            ultimo_erro = RuntimeError(f"Erro HTTP {e.code} no ISMA ({modelo_escolhido}): {detalhe}")
+            print(f"⚠️ [ISMA: {modelo_escolhido}] Falhou ({e.code}): {detalhe[:160]}")
+            continue
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"Falha ao conectar no ISMA em {ISMA_URL}: {e}")
 
-    _registrar_execucao_memoria()
+        duracao = round(time.time() - inicio, 2)
+        conteudo = dados_resp.get("answer", "").strip()
+        usage = dados_resp.get("usage", {})
+        tokens_prompt = int(usage.get("prompt_tokens", 0) or 0)
+        tokens_gerados = int(usage.get("completion_tokens", 0) or 0)
+        total_tokens = int(usage.get("total_tokens", tokens_prompt + tokens_gerados) or 0)
 
-    return {
-        "sucesso": True,
-        "motor": "isma",
-        "modelo": dados_resp.get("model_used", modelo_escolhido),
-        "categoria": cat,
-        "duracao_segundos": duracao,
-        "tokens_locais_economizados": total_tokens,
-        "tokens_prompt": tokens_prompt,
-        "tokens_gerados": tokens_gerados,
-        "resposta_bruta": conteudo
-    }
+        _registrar_execucao_memoria()
+
+        return {
+            "sucesso": True,
+            "motor": "isma",
+            "modelo": dados_resp.get("model_used", modelo_escolhido),
+            "categoria": cat,
+            "duracao_segundos": duracao,
+            "tokens_locais_economizados": total_tokens,
+            "tokens_prompt": tokens_prompt,
+            "tokens_gerados": tokens_gerados,
+            "resposta_bruta": conteudo
+        }
+
+    raise ultimo_erro or RuntimeError("Todos os modelos configurados no ISMA falharam.")
 
 
 def chamar_ollama(
