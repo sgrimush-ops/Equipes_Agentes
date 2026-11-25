@@ -154,6 +154,10 @@ Ao criar ou refatorar scripts SQL focados no ERP Totvs Consinco (Banco Oracle), 
       - `'C+'`: de 90% a 95% do faturamento (`<= 0.950001`), primeiros 5% do bloco C;
       - `'C-'`: de 95% a 100% do faturamento (`> 0.950001`) e todos os produtos com venda `R$ 0,00` no período (`NVL(RK.RANK, 'C-') AS RANK`), posicionando a coluna `RANK` imediatamente ao lado de `DESCRICAO_PRODUTO`.
 
+27. **Compactação de CTEs e Espelhamento da Consulta de Acordos Sem Variáveis (`consulta_acordos_verbas_data_mov_sem_var.sql`):**
+    - **Eliminação de CTEs Redundantes para Redução de Tamanho:** Em consultas complexas com `UNION ALL` de totais e múltiplas CTEs materializadas, evite camadas intermediárias que apenas reprojetam colunas ou dividem agregações da mesma fonte (como `CTE_VALORES_PRE` + `CTE_BASE`, `CTE_CLASSIFICADA_PRE` + `CTE_CLASSIFICADA` e `CTE_TOTAIS_VALORES` + `CTE_TOTAIS_PARCELAS`). Unificá-las em `CTE_BASE`, `CTE_CLASSIFICADA` e `CTE_TOTAIS` reduz mais de 1 KB do script, diminui scans em `CTE_CLASSIFICADA` e mantém o SQL abaixo de ~25,8 KB para prevenir erros do parser/buffer do Consinco (`ORA-00923` por truncamento ou `Erro nº: 0` sem mensagem na versão sem variáveis).
+    - **Espelhamento Fiel com a Versão com Filtros (`consulta_acordos_verbas_data_mov_filtro.sql`):** Ao manter a variante sem variáveis, preserve integralmente as regras financeiras e de auditoria da versão com filtros (`VLRORIGINAL`, `GLOBAL_VLR_VENCIDO`, `GLOBAL_VLR_AVENCER`, `[Comercial]`, `ACRJBP` e `CTE_AUDIT_CANC`), alterando exclusivamente a substituição dos binds (`:DT1`/`:DT2` por `ADD_MONTHS(TRUNC(SYSDATE), -12) AND ADD_MONTHS(TRUNC(SYSDATE), 6)` e `:NR1` por `A.STATUS != 2`).
+
 ---
 
 # Regras para Automação de Interface Gráfica (GUI), OCR e PyInstaller no ERP Consinco

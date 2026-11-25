@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 13,
-  "total_licoes": 17,
+  "total_execucoes": 15,
+  "total_licoes": 18,
   "licoes": [
     {
       "id": 1,
@@ -154,6 +154,15 @@
       "regra_aprendida": "Nunca envolver arquivos .md gerados em cercas `markdown, e nunca forcar Content-Type video/mp4 em uma rota que tambem serve index.html; configurar MIME por extensao (.mp4)",
       "exemplo_errado": "location /treinamento/ { add_header Content-Type video/mp4; }",
       "exemplo_correto": "location /treinamento/ { alias /var/www/Treinamento/; index index.html; sendfile on; }"
+    },
+    {
+      "id": 18,
+      "data": "2026-11-25 16:14:15",
+      "categoria": "sql",
+      "erro_observado": "CTEs redundantes reprojetando colunas (CTE_VALORES_PRE/CTE_BASE, CTE_CLASSIFICADA_PRE/CTE_CLASSIFICADA, CTE_TOTAIS_VALORES/CTE_TOTAIS_PARCELAS) aumentam o tamanho do SQL acima de ~26 KB e causam truncamento/erro de parser no Consinco (ORA-00923 / Erro 0).",
+      "regra_aprendida": "Unificar CTEs intermediarias redundantes em CTE_BASE, CTE_CLASSIFICADA e CTE_TOTAIS para reduzir tamanho e scans, mantendo espelhamento fiel entre consulta_acordos_verbas_data_mov_filtro.sql e consulta_acordos_verbas_data_mov_sem_var.sql.",
+      "exemplo_errado": "Criar CTE_VALORES_PRE + CTE_BASE, CTE_CLASSIFICADA_PRE + CTE_CLASSIFICADA e CTE_TOTAIS_VALORES + CTE_TOTAIS_PARCELAS separadas.",
+      "exemplo_correto": "Unificar em CTE_BASE (SELECT DISTINCT direto do JOIN), CTE_CLASSIFICADA (com ROW_NUMBER direto) e CTE_TOTAIS (agrupando valores e parcelas juntos)."
     }
   ]
 }

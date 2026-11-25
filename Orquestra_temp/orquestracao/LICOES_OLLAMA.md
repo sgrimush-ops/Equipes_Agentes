@@ -1,0 +1,123 @@
+# 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
+
+- **Total de Tarefas Executadas pelo Ollama**: `15`
+- **Total de Lições Ensinadas pela IA Online**: `18`
+- **Última Atualização**: `25/11/2026 16:24:21`
+
+> Este arquivo é sincronizado automaticamente pelo `executor_ollama.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
+
+---
+
+### 📌 Lição #1 — Categoria: `SQL` (2026-11-13 17:50:00)
+- **Erro Identificado na Revisão**: Uso de comentários '--' no código SQL que quebram o parser de linha única do Totvs Consinco.
+- **Regra Definitiva Aprendida**: **Proibição absoluta de '--' em qualquer ponto do arquivo .sql. O único comentário permitido é o hint /*+ MATERIALIZE */.**
+- ❌ **Como NÃO fazer**: `-- Filtro de loja
+WHERE NROEMPRESA = 1`
+- ✅ **Como FAZER**: `WHERE NROEMPRESA = 1`
+
+### 📌 Lição #2 — Categoria: `SQL` (2026-11-13 17:50:00)
+- **Erro Identificado na Revisão**: Query começando diretamente com WITH causa o erro 'A instrução SQL informada, não é uma consulta' no Consinco.
+- **Regra Definitiva Aprendida**: **Sempre envelopar queries que usam CTE (WITH) dentro de um SELECT * FROM ( WITH CTE AS (SELECT /*+ MATERIALIZE */ ...) SELECT ... ).**
+- ❌ **Como NÃO fazer**: `WITH BASE AS (SELECT SEQPRODUTO FROM MAP_PRODUTO) SELECT * FROM BASE`
+- ✅ **Como FAZER**: `SELECT * FROM (
+    WITH BASE AS (
+        SELECT /*+ MATERIALIZE */ SEQPRODUTO FROM CONSINCO.MAP_PRODUTO
+    )
+    SELECT * FROM BASE
+)`
+
+### 📌 Lição #3 — Categoria: `VAR_F7` (2026-11-13 17:50:00)
+- **Erro Identificado na Revisão**: SQL da Lista (LS1/LS2) maior que 145 caracteres ou usando SYS.ODCIVARCHAR2LIST (que trunca em 3 letras no Delphi).
+- **Regra Definitiva Aprendida**: **Manter SQL da lista abaixo de 145 caracteres em linha única e usar DECODE(LEVEL,...) FROM DUAL CONNECT BY LEVEL<=N para opções fixas.**
+- ❌ **Como NÃO fazer**: `SELECT COLUMN_VALUE FROM TABLE(SYS.ODCIVARCHAR2LIST('TODOS', 'ATIVOS'))`
+- ✅ **Como FAZER**: `SELECT DECODE(LEVEL,1,'TODOS',2,'ATIVOS') FROM DUAL CONNECT BY LEVEL<=2`
+
+### 📌 Lição #4 — Categoria: `SQL` (2026-11-13 17:53:29)
+- **Erro Identificado na Revisão**: Usou 'AS' para alias de subconsulta/tabela (FROM (...) AS CTE_VENDAS) e ponto-e-vírgula (;) no final, gerando ORA-00933 e ORA-00911 no Oracle/Consinco.
+- **Regra Definitiva Aprendida**: **No Oracle nunca use 'AS' antes de alias de tabela ou subconsulta (apenas em colunas) e nunca coloque ';' no final da query da Consulta Criação.**
+- ❌ **Como NÃO fazer**: `FROM (...) AS CTE_VENDAS;`
+- ✅ **Como FAZER**: `FROM (...) CTE_VENDAS`
+
+### 📌 Lição #5 — Categoria: `SQL` (2026-11-17 17:49:20)
+- **Erro Identificado na Revisão**: Lentidao de minutos em MFLV_BASEDFITEM por segundo scan em CTE materializada e divergencia entre valor bruto de itens da NF de devolucao e valor liquido do boleto
+- **Regra Definitiva Aprendida**: **Em devolucoes (MLFV_BASENFE + MFLV_BASEDFITEM, CGO 802/860), faca um unico scan em MFLV_BASEDFITEM com TIPNOTAFISCAL = S, CODGERALOPER e DTAEMISSAO explicitos no WHERE, incluindo o LISTAGG com MAP_PRODUTO no mesmo bloco e isolando GE_REDEPESSOA em CTE pre-agrupada. Concilie o valor bruto com descontos de contrato (VLRDESCCONTRATODEV/VLROPCONTRATODESC), valor liquido (N.VLRTOTAL), boleto (MRL_TITULOFIN.VLRORIGINAL) e status A/Q (FI_TITULO.ABERTOQUITADO).**
+- ❌ **Como NÃO fazer**: `CTE PRODUTOS_NF separada lendo MFLV_BASEDFITEM sem WHERE e somando apenas I.VLRITEM sem descontos/boleto`
+- ✅ **Como FAZER**: `Scan unico em DADOS_NF com I.TIPNOTAFISCAL = S + CTEs BOLETOS_NF (MRL_TITULOFIN) e FINANCEIRO_NF (FI_TITULO)`
+
+### 📌 Lição #6 — Categoria: `SQL` (2026-11-17 18:14:54)
+- **Erro Identificado na Revisão**: ORA-01489: result of string concatenation is too long no LISTAGG de produtos e falso desconto informativo em VLRDESCCONTRATODEV/VLRTOTICMSDESONERADO quando NF e boleto nao tem abatimento
+- **Regra Definitiva Aprendida**: **1) Para blindar LISTAGG contra ORA-01489 (limite de 4000 bytes do VARCHAR2 no Oracle) em NFs com muitos itens, numere os itens com ROW_NUMBER() OVER (PARTITION BY NROEMPRESA, SEQNF, TIPNOTAFISCAL ORDER BY SEQPRODUTO) AS RN_ITEM em ITENS_BASE e limite o LISTAGG (CASE WHEN RN_ITEM <= 45 THEN SUBSTR(DESCCOMPLETA, 1, 55) END), mantendo SUM(VLRITEM) sobre 100% dos itens. 2) Apure VALOR_DESCONTO_ACORDO_NF apenas quando houver reducao real entre VALOR_TOTAL_COM_IMPOSTOS e VALOR_DO_BOLETO ou VALOR_LIQUIDO_NF (N.VLRTOTAL), ignorando valores meramente informativos em VLRDESCCONTRATODEV quando VALOR_TOTAL_COM_IMPOSTOS = VALOR_LIQUIDO_NF = VALOR_DO_BOLETO.**
+- ❌ **Como NÃO fazer**: `LISTAGG(P.DESCCOMPLETA, ' / ') sem limite de itens e soma cega de VLRDESCCONTRATODEV`
+- ✅ **Como FAZER**: `LISTAGG(CASE WHEN B.RN_ITEM <= 45 THEN SUBSTR(B.DESCCOMPLETA, 1, 55) END, ' / ') e desconto apurado pela diferenca real (VALOR_TOTAL_COM_IMPOSTOS_NUM - VALOR_BOLETO_NUM / VALOR_LIQUIDO_NF_NUM)`
+
+### 📌 Lição #7 — Categoria: `PYTHON` (2026-11-19 08:25:56)
+- **Erro Identificado na Revisão**: Execucao de cmdlets PowerShell diretamente no subprocess.run sem invocar powershell.exe e importacao de win32com.client quando pedido apenas biblioteca padrao
+- **Regra Definitiva Aprendida**: **Para rodar cmdlets PowerShell via Python usando apenas biblioteca padrao, invocar sempre ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script] e parsear JSON via ConvertTo-Json -Compress.**
+- ❌ **Como NÃO fazer**: `subprocess.run('Get-CimInstance Win32_PnPSignedDriver')`
+- ✅ **Como FAZER**: `subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'Get-CimInstance Win32_PnPSignedDriver | ConvertTo-Json -Compress'])`
+
+### 📌 Lição #8 — Categoria: `SQL` (2026-11-19 14:51:38)
+- **Erro Identificado na Revisão**: Loop infinito repetindo SELECT ... FROM ( sem construir as CTEs da MRL_CUSTODIA
+- **Regra Definitiva Aprendida**: **Sempre escrever o bloco WITH completo com todas as CTEs materializadas e finalizar com o SELECT agrupado, nunca repetir SELECT ... FROM ( em cascata**
+- ❌ **Como NÃO fazer**: `SELECT ... FROM ( SELECT ... FROM ( ...`
+- ✅ **Como FAZER**: `SELECT * FROM ( WITH CTE_PRODUTOS AS (...), CTE_MESES AS (...) SELECT ... FROM CTE_SERIE_COMPLETA GROUP BY ... )`
+
+### 📌 Lição #9 — Categoria: `PYTHON` (2026-11-19 15:31:20)
+- **Erro Identificado na Revisão**: Loop infinito repetindo imports selenium no inicio de consolidar.py
+- **Regra Definitiva Aprendida**: **Gerar apenas imports necessarios (pandas, numpy, plotly, pathlib, calendar) e escrever todas as funcoes completas sem repetir imports**
+- ❌ **Como NÃO fazer**: `from selenium.webdriver.common.by import By (repetido 50x)`
+- ✅ **Como FAZER**: `import calendar, pandas as pd, plotly.graph_objects as go ... def compilar_visao(...):`
+
+### 📌 Lição #10 — Categoria: `PYTHON` (2026-11-21 12:09:43)
+- **Erro Identificado na Revisão**: Gerou cercas markdown `python no arquivo .py e entrou em loop infinito de elif content_type repetido sem fechar a funcao
+- **Regra Definitiva Aprendida**: **Nunca incluir cercas markdown `python em arquivos .py; usar tuplas/conjuntos para verificar extensoes ou MIME types em vez de repetir elif**
+- ❌ **Como NÃO fazer**: ``python ... elif content_type == '...': ... elif content_type == '...':`
+- ✅ **Como FAZER**: `EXTENSOES = ('.xls', '.xlsx', '.ods'); if fname.lower().endswith(EXTENSOES): ...`
+
+### 📌 Lição #11 — Categoria: `PYTHON` (2026-11-21 12:12:22)
+- **Erro Identificado na Revisão**: Repetiu indefinidamente blocos elif 'E' in segmento / elif 'O' in segmento sem implementar o parser
+- **Regra Definitiva Aprendida**: **Usar expressoes regulares (re.search / re.findall) para extrair datas e valores de strings em vez de dividir manualmente com if/elif**
+- ❌ **Como NÃO fazer**: `if 'E' in segmento: ... elif 'O' in segmento:`
+- ✅ **Como FAZER**: `re.findall(r'(\\d{1,2})[./](\\d{1,2})[./](\\d{2,4})', texto)`
+
+### 📌 Lição #12 — Categoria: `PYTHON` (2026-11-21 12:14:32)
+- **Erro Identificado na Revisão**: Usou DataFrame.append() que foi removido no pandas 2.x e referenciou scripts/CSS externos inexistentes no HTML
+- **Regra Definitiva Aprendida**: **No pandas 2.x acumular dicionarios em lista e construir pd.DataFrame(lista) no final; em relatorios HTML estaticos embutir CSS e JS inline no proprio arquivo**
+- ❌ **Como NÃO fazer**: `df = df.append({...}, ignore_index=True)`
+- ✅ **Como FAZER**: `registros.append({...}); df = pd.DataFrame(registros)`
+
+### 📌 Lição #13 — Categoria: `PYTHON` (2026-11-23 16:46:19)
+- **Erro Identificado na Revisão**: Merge sem suffixes e sem indicator gerando KeyError e classificacao errada de STATUS
+- **Regra Definitiva Aprendida**: **Em pd.merge(..., how='outer') para comparar atual x anterior, use sempre suffixes=('_ATUAL', '_ANT') e indicator=True, mapeando _merge para NOVO/SAIU/PERMANECE**
+- ❌ **Como NÃO fazer**: `merged_df = pd.merge(df_txt, df_xlsx, on=['CODIGO', 'LOJA'], how='outer'); merged_df['ESTOQUE'].fillna(0)`
+- ✅ **Como FAZER**: `merged = pd.merge(df_atual, df_ant, on=['CODIGO', 'LOJA'], how='outer', suffixes=('_ATUAL', '_ANT'), indicator=True)`
+
+### 📌 Lição #14 — Categoria: `SQL` (2026-11-24 10:10:50)
+- **Erro Identificado na Revisão**: Alterou FIV_TITULOS_EM_ABERTO para FI_TITULOS_EM_ABERTO, misturou FI_PARAMETRO na subquery de FI_TITCOMPRADOR e deixou ponto e virgula no final
+- **Regra Definitiva Aprendida**: **Manter exatamente os nomes de views/tabelas do briefing (FIV_TITULOS_EM_ABERTO, FI_TITCOMPRADOR) e nunca colocar ponto e virgula (;) no final da query da Consulta Criacao Consinco**
+- ❌ **Como NÃO fazer**: `FROM FI_TITULOS_EM_ABERTO A ... ORDER BY A.NOMERAZAO;`
+- ✅ **Como FAZER**: `FROM FIV_TITULOS_EM_ABERTO A ... ORDER BY A.NOMERAZAO`
+
+### 📌 Lição #15 — Categoria: `VAR_F7` (2026-11-24 10:13:04)
+- **Erro Identificado na Revisão**: Inventou pseudo-SQL na secao Query Vinculada em vez de listar o caminho do arquivo .sql
+- **Regra Definitiva Aprendida**: **Na secao Query Vinculada dos documentos Var-F7, informe apenas o caminho do arquivo SQL em lista Markdown, nunca invente blocos SQL ficticios**
+- ❌ **Como NÃO fazer**: `SELECTITENS FROMAplicativos.gerenciamento_sql...`
+- ✅ **Como FAZER**: `- Arquivo SQL: Aplicativos/gerenciamento_sql/querys/arquivo.sql`
+
+### 📌 Lição #16 — Categoria: `CODIGO_RAPIDO` (2026-11-24 14:14:39)
+- **Erro Identificado na Revisão**: Gerou cercas markdown no HTML e funcoes JS que nao atualizavam player.currentTime nem usavam clipboard
+- **Regra Definitiva Aprendida**: **Ao gerar arquivo HTML completo, nunca envolver em blocos `html, sempre atualizar player.currentTime diretamente ao avancar/retroceder e usar navigator.clipboard.writeText para copiar link**
+- ❌ **Como NÃO fazer**: `decreaseTime(-10) com currentTime -= seconds e copyLink criando tag <a> e clicando`
+- ✅ **Como FAZER**: `seekBy(seconds) atualizando player.currentTime e copyLink com navigator.clipboard.writeText`
+
+### 📌 Lição #17 — Categoria: `CODIGO_RAPIDO` (2026-11-24 14:20:23)
+- **Erro Identificado na Revisão**: Envolveu Markdown em cercas `markdown e configurou add_header Content-Type video/mp4 na rota inteira /treinamento/ do Nginx/Apache/Express
+- **Regra Definitiva Aprendida**: **Nunca envolver arquivos .md gerados em cercas `markdown, e nunca forcar Content-Type video/mp4 em uma rota que tambem serve index.html; configurar MIME por extensao (.mp4)**
+- ❌ **Como NÃO fazer**: `location /treinamento/ { add_header Content-Type video/mp4; }`
+- ✅ **Como FAZER**: `location /treinamento/ { alias /var/www/Treinamento/; index index.html; sendfile on; }`
+
+### 📌 Lição #18 — Categoria: `SQL` (2026-11-25 16:14:15)
+- **Erro Identificado na Revisão**: CTEs redundantes reprojetando colunas (CTE_VALORES_PRE/CTE_BASE, CTE_CLASSIFICADA_PRE/CTE_CLASSIFICADA, CTE_TOTAIS_VALORES/CTE_TOTAIS_PARCELAS) aumentam o tamanho do SQL acima de ~26 KB e causam truncamento/erro de parser no Consinco (ORA-00923 / Erro 0).
+- **Regra Definitiva Aprendida**: **Unificar CTEs intermediarias redundantes em CTE_BASE, CTE_CLASSIFICADA e CTE_TOTAIS para reduzir tamanho e scans, mantendo espelhamento fiel entre consulta_acordos_verbas_data_mov_filtro.sql e consulta_acordos_verbas_data_mov_sem_var.sql.**
+- ❌ **Como NÃO fazer**: `Criar CTE_VALORES_PRE + CTE_BASE, CTE_CLASSIFICADA_PRE + CTE_CLASSIFICADA e CTE_TOTAIS_VALORES + CTE_TOTAIS_PARCELAS separadas.`
+- ✅ **Como FAZER**: `Unificar em CTE_BASE (SELECT DISTINCT direto do JOIN), CTE_CLASSIFICADA (com ROW_NUMBER direto) e CTE_TOTAIS (agrupando valores e parcelas juntos).`

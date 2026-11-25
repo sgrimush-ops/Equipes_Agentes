@@ -13,15 +13,17 @@ Fluxo Híbrido:
 
 import os
 import re
+import ssl
 import sys
 import json
 import time
+import http.cookiejar
 import urllib.request
 import urllib.error
 import argparse
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Tuple
 
 # Garantir UTF-8 no stdout/stderr no Windows
 if sys.stdout and hasattr(sys.stdout, "reconfigure"):
@@ -34,11 +36,36 @@ if sys.stdout and hasattr(sys.stdout, "reconfigure"):
 BASE_DIR = Path(__file__).resolve().parent.parent
 MEMORIA_JSON = BASE_DIR / "memoria_aprendizado_ollama.json"
 MEMORIA_MD = BASE_DIR / "LICOES_OLLAMA.md"
+ISMA_SESSION_FILE = BASE_DIR / ".isma_session.json"
 DIR_PENDENTES = BASE_DIR / "tarefas" / "pendentes"
 DIR_EXECUCAO = BASE_DIR / "tarefas" / "em_execucao"
 DIR_CONCLUIDAS = BASE_DIR / "tarefas" / "concluidas"
 
+
+def _carregar_env_arquivo(caminho: Path) -> None:
+    """Carrega variáveis de um arquivo .env simples sem sobrescrever o ambiente atual."""
+    if not caminho.exists():
+        return
+    for linha in caminho.read_text(encoding="utf-8", errors="replace").splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith("#") or "=" not in linha:
+            continue
+        chave, valor = linha.split("=", 1)
+        chave = chave.strip()
+        valor = valor.strip().strip('"').strip("'")
+        if chave and chave not in os.environ:
+            os.environ[chave] = valor
+
+
+_carregar_env_arquivo(BASE_DIR / ".env")
+_carregar_env_arquivo(BASE_DIR.parent / ".env")
+
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
+ISMA_URL = os.environ.get("ISMA_URL", "").strip()
+ISMA_USER = os.environ.get("ISMA_USER", "").strip()
+ISMA_PASSWORD = os.environ.get("ISMA_PASSWORD", "").strip()
+ISMA_MODEL = os.environ.get("ISMA_MODEL", "local").strip() or "local"
+ISMA_VERIFY_SSL = os.environ.get("ISMA_VERIFY_SSL", "false").strip().lower() in ("1", "true", "yes", "sim")
 
 # Roteamento inteligente de modelos instalados localmente por categoria
 # Otimizado para CPU sem GPU dedicada: qwen2.5-coder:1.5b (~12 tok/s) para digitação de código/SQL
@@ -209,6 +236,132 @@ def extrair_bloco_codigo(texto: str, categoria: str) -> str:
     return resultado
 
 
+def _registrar_execucao_memoria() -> None:
+    """Incrementa o contador de execuções locais/delegadas na memória."""
+    memoria = carregar_memoria()
+    memoria["total_execucoes"] = memoria.get("total_execucoes", 0) + 1
+    salvar_memoria(memoria)
+
+
+def isma_configurado() -> bool:
+    """Retorna True se URL, usuário e senha do servidor ISMA estiverem configurados."""
+    return bool(ISMA_URL and ISMA_USER and ISMA_PASSWORD)
+
+
+def _criar_opener_isma() -> urllib.request.OpenerDirector:
+    """Cria opener HTTP/HTTPS com suporte a cookies para o portal ISMA."""
+    cj = http.cookiejar.CookieJar()
+    if ISMA_VERIFY_SSL:
+        ctx = ssl.create_default_context()
+    else:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(cj),
+        urllib.request.HTTPSHandler(context=ctx)
+    )
+
+
+def _autenticar_isma(opener: urllib.request.OpenerDirector, timeout: int = 15) -> str:
+    """Autentica no portal ISMA e retorna o token CSRF da sessão."""
+    base = ISMA_URL.rstrip("/")
+    req_login = urllib.request.Request(
+        f"{base}/portal/login",
+        data=json.dumps({"username": ISMA_USER, "password": ISMA_PASSWORD}).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": "EquipesAgentes-Orquestrador/1.0"},
+        method="POST"
+    )
+    with opener.open(req_login, timeout=timeout) as resp:
+        login_resp = json.loads(resp.read().decode("utf-8"))
+        if not login_resp.get("ok"):
+            raise RuntimeError(f"Login ISMA recusado: {login_resp}")
+
+    req_me = urllib.request.Request(
+        f"{base}/portal/me",
+        headers={"User-Agent": "EquipesAgentes-Orquestrador/1.0"},
+        method="GET"
+    )
+    with opener.open(req_me, timeout=timeout) as resp:
+        me = json.loads(resp.read().decode("utf-8"))
+
+    csrf = me.get("csrf", "")
+    if not csrf:
+        raise RuntimeError("Token CSRF não retornado por /portal/me no ISMA.")
+    return csrf
+
+
+def chamar_isma(
+    prompt: str,
+    categoria: str = "geral",
+    modelo: Optional[str] = None,
+    timeout: int = 120
+) -> Dict[str, Any]:
+    """Envia a tarefa planejada pela IA Online para execução no servidor ISMA (4 GPUs)."""
+    if not isma_configurado():
+        raise RuntimeError("ISMA não configurado (defina ISMA_URL, ISMA_USER e ISMA_PASSWORD no .env).")
+
+    cat = categoria.lower()
+    modelo_escolhido = modelo or ISMA_MODEL
+    system_prompt = montar_system_prompt(cat)
+    base = ISMA_URL.rstrip("/")
+
+    opener = _criar_opener_isma()
+    inicio = time.time()
+    csrf = _autenticar_isma(opener, timeout=min(timeout, 20))
+
+    payload = {
+        "messages": [
+            {
+                "role": "user",
+                "content": f"[INSTRUÇÕES DE SISTEMA E REGRAS OBRIGATÓRIAS]\n{system_prompt}\n\n[TAREFA]\n{prompt}"
+            }
+        ],
+        "model_choice": modelo_escolhido,
+        "review": False
+    }
+    req_chat = urllib.request.Request(
+        f"{base}/portal/chat",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "X-ISMA-CSRF": csrf,
+            "User-Agent": "EquipesAgentes-Orquestrador/1.0"
+        },
+        method="POST"
+    )
+
+    try:
+        with opener.open(req_chat, timeout=timeout) as resp:
+            dados_resp = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detalhe = e.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Erro HTTP {e.code} no ISMA: {detalhe}")
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"Falha ao conectar no ISMA em {ISMA_URL}: {e}")
+
+    duracao = round(time.time() - inicio, 2)
+    conteudo = dados_resp.get("answer", "").strip()
+    usage = dados_resp.get("usage", {})
+    tokens_prompt = int(usage.get("prompt_tokens", 0) or 0)
+    tokens_gerados = int(usage.get("completion_tokens", 0) or 0)
+    total_tokens = int(usage.get("total_tokens", tokens_prompt + tokens_gerados) or 0)
+
+    _registrar_execucao_memoria()
+
+    return {
+        "sucesso": True,
+        "motor": "isma",
+        "modelo": dados_resp.get("model_used", modelo_escolhido),
+        "categoria": cat,
+        "duracao_segundos": duracao,
+        "tokens_locais_economizados": total_tokens,
+        "tokens_prompt": tokens_prompt,
+        "tokens_gerados": tokens_gerados,
+        "resposta_bruta": conteudo
+    }
+
+
 def chamar_ollama(
     prompt: str,
     categoria: str = "geral",
@@ -257,13 +410,11 @@ def chamar_ollama(
     tokens_prompt = dados_resp.get("prompt_eval_count", 0)
     tokens_gerados = dados_resp.get("eval_count", 0)
 
-    # Atualiza contador de execuções na memória
-    memoria = carregar_memoria()
-    memoria["total_execucoes"] = memoria.get("total_execucoes", 0) + 1
-    salvar_memoria(memoria)
+    _registrar_execucao_memoria()
 
     return {
         "sucesso": True,
+        "motor": "ollama",
         "modelo": modelo_escolhido,
         "categoria": cat,
         "duracao_segundos": duracao,
@@ -280,9 +431,10 @@ def executar_tarefa_hibrida(
     modelo: Optional[str] = None,
     caminho_saida: Optional[str] = None,
     extrair_codigo: bool = False,
-    contexto_arquivo: Optional[str] = None
+    contexto_arquivo: Optional[str] = None,
+    motor: str = "auto"
 ) -> Dict[str, Any]:
-    """Executa um briefing da IA Online no Ollama e opcionalmente grava o arquivo de saída."""
+    """Executa um briefing da IA Online no servidor ISMA (4 GPUs) ou Ollama local."""
     prompt_final = prompt
     if contexto_arquivo:
         arq_ctx = Path(contexto_arquivo)
@@ -290,8 +442,30 @@ def executar_tarefa_hibrida(
             conteudo_ctx = arq_ctx.read_text(encoding="utf-8", errors="replace")
             prompt_final = f"{prompt}\n\n=== CONTEÚDO DO ARQUIVO DE REFERÊNCIA ({arq_ctx.name}) ===\n{conteudo_ctx}"
 
-    print(f"🤖 [Ollama Local] Iniciando execução | Categoria: {categoria.upper()} | Modelo: {modelo or MODELOS_POR_CATEGORIA.get(categoria.lower(), 'hermes3:latest')}...")
-    resultado = chamar_ollama(prompt=prompt_final, categoria=categoria, modelo=modelo)
+    motor_req = (motor or "auto").lower()
+    resultado: Dict[str, Any]
+
+    if motor_req == "isma":
+        print(f"⚡ [ISMA GPU] Iniciando execução | Categoria: {categoria.upper()} | Modelo: {modelo or ISMA_MODEL}...")
+        resultado = chamar_isma(prompt=prompt_final, categoria=categoria, modelo=modelo)
+    elif motor_req == "ollama":
+        modelo_ol = modelo or MODELOS_POR_CATEGORIA.get(categoria.lower(), "hermes3:latest")
+        print(f"🤖 [Ollama Local] Iniciando execução | Categoria: {categoria.upper()} | Modelo: {modelo_ol}...")
+        resultado = chamar_ollama(prompt=prompt_final, categoria=categoria, modelo=modelo)
+    else:
+        if isma_configurado():
+            try:
+                print(f"⚡ [ISMA GPU] Iniciando execução | Categoria: {categoria.upper()} | Modelo: {modelo or ISMA_MODEL}...")
+                resultado = chamar_isma(prompt=prompt_final, categoria=categoria, modelo=modelo)
+            except Exception as err_isma:
+                print(f"⚠️ [ISMA GPU] Indisponível ({err_isma}). Alternando para Ollama local...")
+                modelo_ol = MODELOS_POR_CATEGORIA.get(categoria.lower(), "hermes3:latest")
+                print(f"🤖 [Ollama Local] Fallback | Categoria: {categoria.upper()} | Modelo: {modelo_ol}...")
+                resultado = chamar_ollama(prompt=prompt_final, categoria=categoria, modelo=None)
+        else:
+            modelo_ol = modelo or MODELOS_POR_CATEGORIA.get(categoria.lower(), "hermes3:latest")
+            print(f"🤖 [Ollama Local] Iniciando execução | Categoria: {categoria.upper()} | Modelo: {modelo_ol}...")
+            resultado = chamar_ollama(prompt=prompt_final, categoria=categoria, modelo=modelo)
 
     texto_final = resultado["resposta_bruta"]
     if extrair_codigo or (caminho_saida and Path(caminho_saida).suffix.lower() in (".sql", ".py")):
@@ -301,11 +475,11 @@ def executar_tarefa_hibrida(
         out_path = Path(caminho_saida)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(texto_final, encoding="utf-8")
-        print(f"💾 [Ollama Local] Arquivo gerado em: {out_path}")
+        print(f"💾 [{resultado['motor'].upper()}] Arquivo gerado em: {out_path}")
 
     print(
-        f"✅ [Ollama Local] Concluído em {resultado['duracao_segundos']}s | "
-        f"Tokens processados localmente (economia online): {resultado['tokens_locais_economizados']}"
+        f"✅ [{resultado['motor'].upper()}] Concluído em {resultado['duracao_segundos']}s | "
+        f"Tokens processados fora da nuvem (economia online): {resultado['tokens_locais_economizados']}"
     )
     resultado["texto_final"] = texto_final
     return resultado
@@ -367,7 +541,8 @@ if __name__ == "__main__":
     p_exec = subparsers.add_parser("executar", help="Delega uma tarefa planejada pela IA Online para o Ollama local")
     p_exec.add_argument("--prompt", required=True, help="Briefing técnico detalhado definido pela IA Online")
     p_exec.add_argument("--categoria", default="geral", choices=["sql", "var_f7", "python", "codigo_rapido", "dados", "geral"])
-    p_exec.add_argument("--modelo", default=None, help="Forçar modelo específico (ex: gemma4:latest, hermes3:latest, qwen2.5-coder:1.5b)")
+    p_exec.add_argument("--modelo", default=None, help="Forçar modelo específico (ex: local no ISMA, ou gemma4:latest / qwen2.5-coder:1.5b no Ollama)")
+    p_exec.add_argument("--motor", default="auto", choices=["auto", "isma", "ollama"], help="Motor de execução: auto (ISMA 4 GPUs com fallback Ollama), isma ou ollama")
     p_exec.add_argument("--saida", default=None, help="Caminho do arquivo onde salvar o resultado (.sql, .md, .py)")
     p_exec.add_argument("--extrair-codigo", action="store_true", help="Extrai apenas o conteúdo dentro de blocos ``` ```")
     p_exec.add_argument("--contexto", default=None, help="Caminho de um arquivo local para anexar como contexto ao Ollama")
@@ -393,7 +568,8 @@ if __name__ == "__main__":
             modelo=args.modelo,
             caminho_saida=args.saida,
             extrair_codigo=args.extrair_codigo,
-            contexto_arquivo=args.contexto
+            contexto_arquivo=args.contexto,
+            motor=args.motor
         )
         if not args.saida:
             print("\n=== RESPOSTA DO OLLAMA ===\n")

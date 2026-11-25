@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `13`
-- **Total de Lições Ensinadas pela IA Online**: `17`
-- **Última Atualização**: `24/11/2026 14:20:23`
+- **Total de Tarefas Executadas pelo Ollama**: `15`
+- **Total de Lições Ensinadas pela IA Online**: `18`
+- **Última Atualização**: `25/11/2026 16:24:21`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ollama.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -115,3 +115,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Nunca envolver arquivos .md gerados em cercas `markdown, e nunca forcar Content-Type video/mp4 em uma rota que tambem serve index.html; configurar MIME por extensao (.mp4)**
 - ❌ **Como NÃO fazer**: `location /treinamento/ { add_header Content-Type video/mp4; }`
 - ✅ **Como FAZER**: `location /treinamento/ { alias /var/www/Treinamento/; index index.html; sendfile on; }`
+
+### 📌 Lição #18 — Categoria: `SQL` (2026-11-25 16:14:15)
+- **Erro Identificado na Revisão**: CTEs redundantes reprojetando colunas (CTE_VALORES_PRE/CTE_BASE, CTE_CLASSIFICADA_PRE/CTE_CLASSIFICADA, CTE_TOTAIS_VALORES/CTE_TOTAIS_PARCELAS) aumentam o tamanho do SQL acima de ~26 KB e causam truncamento/erro de parser no Consinco (ORA-00923 / Erro 0).
+- **Regra Definitiva Aprendida**: **Unificar CTEs intermediarias redundantes em CTE_BASE, CTE_CLASSIFICADA e CTE_TOTAIS para reduzir tamanho e scans, mantendo espelhamento fiel entre consulta_acordos_verbas_data_mov_filtro.sql e consulta_acordos_verbas_data_mov_sem_var.sql.**
+- ❌ **Como NÃO fazer**: `Criar CTE_VALORES_PRE + CTE_BASE, CTE_CLASSIFICADA_PRE + CTE_CLASSIFICADA e CTE_TOTAIS_VALORES + CTE_TOTAIS_PARCELAS separadas.`
+- ✅ **Como FAZER**: `Unificar em CTE_BASE (SELECT DISTINCT direto do JOIN), CTE_CLASSIFICADA (com ROW_NUMBER direto) e CTE_TOTAIS (agrupando valores e parcelas juntos).`
