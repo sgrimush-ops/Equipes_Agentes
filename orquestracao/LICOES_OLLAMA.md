@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `9`
-- **Total de Lições Ensinadas pela IA Online**: `13`
-- **Última Atualização**: `23/11/2026 16:46:19`
+- **Total de Tarefas Executadas pelo Ollama**: `13`
+- **Total de Lições Ensinadas pela IA Online**: `17`
+- **Última Atualização**: `24/11/2026 14:20:23`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ollama.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -91,3 +91,27 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Em pd.merge(..., how='outer') para comparar atual x anterior, use sempre suffixes=('_ATUAL', '_ANT') e indicator=True, mapeando _merge para NOVO/SAIU/PERMANECE**
 - ❌ **Como NÃO fazer**: `merged_df = pd.merge(df_txt, df_xlsx, on=['CODIGO', 'LOJA'], how='outer'); merged_df['ESTOQUE'].fillna(0)`
 - ✅ **Como FAZER**: `merged = pd.merge(df_atual, df_ant, on=['CODIGO', 'LOJA'], how='outer', suffixes=('_ATUAL', '_ANT'), indicator=True)`
+
+### 📌 Lição #14 — Categoria: `SQL` (2026-11-24 10:10:50)
+- **Erro Identificado na Revisão**: Alterou FIV_TITULOS_EM_ABERTO para FI_TITULOS_EM_ABERTO, misturou FI_PARAMETRO na subquery de FI_TITCOMPRADOR e deixou ponto e virgula no final
+- **Regra Definitiva Aprendida**: **Manter exatamente os nomes de views/tabelas do briefing (FIV_TITULOS_EM_ABERTO, FI_TITCOMPRADOR) e nunca colocar ponto e virgula (;) no final da query da Consulta Criacao Consinco**
+- ❌ **Como NÃO fazer**: `FROM FI_TITULOS_EM_ABERTO A ... ORDER BY A.NOMERAZAO;`
+- ✅ **Como FAZER**: `FROM FIV_TITULOS_EM_ABERTO A ... ORDER BY A.NOMERAZAO`
+
+### 📌 Lição #15 — Categoria: `VAR_F7` (2026-11-24 10:13:04)
+- **Erro Identificado na Revisão**: Inventou pseudo-SQL na secao Query Vinculada em vez de listar o caminho do arquivo .sql
+- **Regra Definitiva Aprendida**: **Na secao Query Vinculada dos documentos Var-F7, informe apenas o caminho do arquivo SQL em lista Markdown, nunca invente blocos SQL ficticios**
+- ❌ **Como NÃO fazer**: `SELECTITENS FROMAplicativos.gerenciamento_sql...`
+- ✅ **Como FAZER**: `- Arquivo SQL: Aplicativos/gerenciamento_sql/querys/arquivo.sql`
+
+### 📌 Lição #16 — Categoria: `CODIGO_RAPIDO` (2026-11-24 14:14:39)
+- **Erro Identificado na Revisão**: Gerou cercas markdown no HTML e funcoes JS que nao atualizavam player.currentTime nem usavam clipboard
+- **Regra Definitiva Aprendida**: **Ao gerar arquivo HTML completo, nunca envolver em blocos `html, sempre atualizar player.currentTime diretamente ao avancar/retroceder e usar navigator.clipboard.writeText para copiar link**
+- ❌ **Como NÃO fazer**: `decreaseTime(-10) com currentTime -= seconds e copyLink criando tag <a> e clicando`
+- ✅ **Como FAZER**: `seekBy(seconds) atualizando player.currentTime e copyLink com navigator.clipboard.writeText`
+
+### 📌 Lição #17 — Categoria: `CODIGO_RAPIDO` (2026-11-24 14:20:23)
+- **Erro Identificado na Revisão**: Envolveu Markdown em cercas `markdown e configurou add_header Content-Type video/mp4 na rota inteira /treinamento/ do Nginx/Apache/Express
+- **Regra Definitiva Aprendida**: **Nunca envolver arquivos .md gerados em cercas `markdown, e nunca forcar Content-Type video/mp4 em uma rota que tambem serve index.html; configurar MIME por extensao (.mp4)**
+- ❌ **Como NÃO fazer**: `location /treinamento/ { add_header Content-Type video/mp4; }`
+- ✅ **Como FAZER**: `location /treinamento/ { alias /var/www/Treinamento/; index index.html; sendfile on; }`

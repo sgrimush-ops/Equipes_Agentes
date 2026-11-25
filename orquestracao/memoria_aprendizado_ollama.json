@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 9,
-  "total_licoes": 13,
+  "total_execucoes": 13,
+  "total_licoes": 17,
   "licoes": [
     {
       "id": 1,
@@ -118,6 +118,42 @@
       "regra_aprendida": "Em pd.merge(..., how='outer') para comparar atual x anterior, use sempre suffixes=('_ATUAL', '_ANT') e indicator=True, mapeando _merge para NOVO/SAIU/PERMANECE",
       "exemplo_errado": "merged_df = pd.merge(df_txt, df_xlsx, on=['CODIGO', 'LOJA'], how='outer'); merged_df['ESTOQUE'].fillna(0)",
       "exemplo_correto": "merged = pd.merge(df_atual, df_ant, on=['CODIGO', 'LOJA'], how='outer', suffixes=('_ATUAL', '_ANT'), indicator=True)"
+    },
+    {
+      "id": 14,
+      "data": "2026-11-24 10:10:50",
+      "categoria": "sql",
+      "erro_observado": "Alterou FIV_TITULOS_EM_ABERTO para FI_TITULOS_EM_ABERTO, misturou FI_PARAMETRO na subquery de FI_TITCOMPRADOR e deixou ponto e virgula no final",
+      "regra_aprendida": "Manter exatamente os nomes de views/tabelas do briefing (FIV_TITULOS_EM_ABERTO, FI_TITCOMPRADOR) e nunca colocar ponto e virgula (;) no final da query da Consulta Criacao Consinco",
+      "exemplo_errado": "FROM FI_TITULOS_EM_ABERTO A ... ORDER BY A.NOMERAZAO;",
+      "exemplo_correto": "FROM FIV_TITULOS_EM_ABERTO A ... ORDER BY A.NOMERAZAO"
+    },
+    {
+      "id": 15,
+      "data": "2026-11-24 10:13:04",
+      "categoria": "var_f7",
+      "erro_observado": "Inventou pseudo-SQL na secao Query Vinculada em vez de listar o caminho do arquivo .sql",
+      "regra_aprendida": "Na secao Query Vinculada dos documentos Var-F7, informe apenas o caminho do arquivo SQL em lista Markdown, nunca invente blocos SQL ficticios",
+      "exemplo_errado": "SELECTITENS FROMAplicativos.gerenciamento_sql...",
+      "exemplo_correto": "- Arquivo SQL: Aplicativos/gerenciamento_sql/querys/arquivo.sql"
+    },
+    {
+      "id": 16,
+      "data": "2026-11-24 14:14:39",
+      "categoria": "codigo_rapido",
+      "erro_observado": "Gerou cercas markdown no HTML e funcoes JS que nao atualizavam player.currentTime nem usavam clipboard",
+      "regra_aprendida": "Ao gerar arquivo HTML completo, nunca envolver em blocos `html, sempre atualizar player.currentTime diretamente ao avancar/retroceder e usar navigator.clipboard.writeText para copiar link",
+      "exemplo_errado": "decreaseTime(-10) com currentTime -= seconds e copyLink criando tag <a> e clicando",
+      "exemplo_correto": "seekBy(seconds) atualizando player.currentTime e copyLink com navigator.clipboard.writeText"
+    },
+    {
+      "id": 17,
+      "data": "2026-11-24 14:20:23",
+      "categoria": "codigo_rapido",
+      "erro_observado": "Envolveu Markdown em cercas `markdown e configurou add_header Content-Type video/mp4 na rota inteira /treinamento/ do Nginx/Apache/Express",
+      "regra_aprendida": "Nunca envolver arquivos .md gerados em cercas `markdown, e nunca forcar Content-Type video/mp4 em uma rota que tambem serve index.html; configurar MIME por extensao (.mp4)",
+      "exemplo_errado": "location /treinamento/ { add_header Content-Type video/mp4; }",
+      "exemplo_correto": "location /treinamento/ { alias /var/www/Treinamento/; index index.html; sendfile on; }"
     }
   ]
 }

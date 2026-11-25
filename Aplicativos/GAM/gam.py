@@ -17,6 +17,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 # Imports explícitos das ações para o PyInstaller agrupá-las no executável
 import actions.acao_aguardar_1minuto
 import actions.acao_ajuste_min_max
+import actions.acao_ajuste_min_max_turbo
 import actions.acao_aprovar_pedido_manual
 import actions.acao_bloquear_tela
 import actions.acao_suspender_pc
