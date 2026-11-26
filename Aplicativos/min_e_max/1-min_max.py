@@ -6,37 +6,6 @@ from pathlib import Path
 from datetime import datetime
 import pandas as pd
 
-# Função auxiliar para carregar o Rank ABC de produtos
-def carregar_rank_abc_lookup():
-    base_dir = Path(__file__).resolve().parent
-    rank_path = base_dir / 'rankeador_abc_produtos.parquet'
-    rank_lookup = {}
-    if rank_path.exists():
-        try:
-            df_rank = pd.read_parquet(rank_path)
-            df_rank.columns = df_rank.columns.astype(str).str.strip().str.upper()
-            col_seq = (
-                'SEQCODIGO'
-                if 'SEQCODIGO' in df_rank.columns
-                else ('CODIGO_PRODUTO' if 'CODIGO_PRODUTO' in df_rank.columns else None)
-            )
-            if col_seq and 'RANK' in df_rank.columns:
-                seq_series = (
-                    pd.to_numeric(df_rank[col_seq].astype(str).str.strip(), errors='coerce')
-                    .fillna(-1)
-                    .astype(int)
-                )
-                rank_series = df_rank['RANK'].astype(str).str.strip().str.upper()
-                for seq_val, r_val in zip(seq_series, rank_series):
-                    if seq_val > 0 and r_val in ('A+', 'A-', 'B+', 'B-', 'C+', 'C-', 'A', 'B', 'C'):
-                        rank_lookup[seq_val] = r_val
-            print(f"Sucesso: {len(rank_lookup)} produtos mapeados com visibilidade ABC de '{rank_path}'.")
-        except Exception as e:
-            print(f"Erro ao carregar '{rank_path.name}': {e}")
-    else:
-        print(f"[AVISO] Arquivo '{rank_path.name}' não encontrado em '{base_dir}'. Coluna RANK ficará vazia.")
-    return rank_lookup
-
 # Função para converter arquivo intermediário para Excel
 def converter_para_csv(arquivo_parquet=None):
     """
@@ -80,15 +49,11 @@ def converter_para_csv(arquivo_parquet=None):
     if 'CODIGO_PRODUTO' in df.columns and 'EMPRESA' in df.columns:
         df = df.sort_values(by=['CODIGO_PRODUTO', 'EMPRESA'], ascending=[True, True])
 
-    if 'CODIGO_PRODUTO' in df.columns:
-        rank_lookup = carregar_rank_abc_lookup()
-        rank_series_orig = (
-            df['RANK'].astype(str).str.strip().str.upper()
-            if 'RANK' in df.columns
-            else pd.Series('', index=df.index)
-        )
-        rank_mapped = pd.to_numeric(df['CODIGO_PRODUTO'], errors='coerce').fillna(-1).astype(int).map(rank_lookup)
-        df['RANK'] = rank_series_orig.where(rank_series_orig.isin(['A+', 'A-', 'B+', 'B-', 'C+', 'C-', 'A', 'B', 'C']), rank_mapped).fillna('C-')
+    if 'RANK' in df.columns:
+        rank_series_orig = df['RANK'].astype(str).str.strip().str.upper()
+        df['RANK'] = rank_series_orig.where(rank_series_orig.isin(['A+', 'A-', 'B+', 'B-', 'C+', 'C-', 'A', 'B', 'C']), 'C-')
+    elif 'CODIGO_PRODUTO' in df.columns:
+        df['RANK'] = 'C-'
     
     arquivo_saida = Path('ajustepp.xlsx')
     try:
@@ -796,23 +761,15 @@ def processar_calculos():
         except Exception as e:
             print(f"Erro ao carregar lojas_especiais.json: {e}")
 
-    # Priorizar coluna RANK vinda diretamente da query SQL (consulta_min_max_geral.sql) e usar rankeador_abc_produtos.parquet apenas como fallback (Regra 18)
-    rank_lookup = carregar_rank_abc_lookup()
-    rank_from_query = (
-        df['RANK'].astype(str).str.strip().str.upper()
-        if 'RANK' in df.columns
-        else pd.Series('', index=df.index)
-    )
-    rank_from_parquet = (
-        pd.to_numeric(df['CODIGO_PRODUTO'], errors='coerce')
-        .fillna(-1)
-        .astype(int)
-        .map(rank_lookup)
-    )
-    df['RANK'] = rank_from_query.where(
-        rank_from_query.isin(['A+', 'A-', 'B+', 'B-', 'C+', 'C-', 'A', 'B', 'C']),
-        rank_from_parquet
-    ).fillna('C-')
+    # Utilizar coluna RANK vinda diretamente do query.parquet (Regra 18)
+    if 'RANK' in df.columns:
+        rank_from_query = df['RANK'].astype(str).str.strip().str.upper()
+        df['RANK'] = rank_from_query.where(
+            rank_from_query.isin(['A+', 'A-', 'B+', 'B-', 'C+', 'C-', 'A', 'B', 'C']),
+            'C-'
+        )
+    else:
+        df['RANK'] = 'C-'
     
     # 2. Computar mínimos e máximos por linha
     print("Rodando cálculos matemáticos matriz...")
@@ -943,6 +900,21 @@ def processar_calculos():
         if opcao in ['1', '2', '3', '4']:
             break
         print("x Opção inválida. Digite 1, 2, 3 ou 4.")
+
+    print("\n" + "="*50)
+    print("           FILTRO POR RANKING ABC")
+    print("="*50)
+    print("[A] - Apenas Ranking A (A+ / A-)")
+    print("[B] - Apenas Ranking B (B+ / B-)")
+    print("[C] - Apenas Ranking C (C+ / C-)")
+    print("[T] - Todos os Rankings (A, B e C)")
+    print("="*50)
+
+    while True:
+        filtro_rank = input("-> Deseja filtrar por qual Ranking? (A, B, C ou T=Todos): ").strip().upper()
+        if filtro_rank in ['A', 'B', 'C', 'T']:
+            break
+        print("x Opção inválida. Digite A, B, C ou T.")
         
     if opcao == '1':
         print("\n=> Filtrando exclusivamente os produtos apontando para AUMENTO...")
@@ -1038,21 +1010,23 @@ def processar_calculos():
     else:
         print("=> Nenhum item com divergência de embalagem pendente encontrado na base.")
 
-    # Adiciona a coluna RANK (priorizando a curva A, B, C nativa da query / df_resultado, com fallback para rank_lookup)
+    # Adiciona a coluna RANK utilizando os dados nativos do query.parquet (df_original / df_resultado)
     if 'CODIGO_PRODUTO' in df_export.columns:
-        if 'RANK' in df_resultado.columns:
-            rank_prod_map = (
-                df_resultado[['CODIGO_PRODUTO', 'RANK']]
-                .dropna(subset=['CODIGO_PRODUTO'])
-                .assign(
-                    CODIGO_PRODUTO=lambda x: pd.to_numeric(x['CODIGO_PRODUTO'], errors='coerce').fillna(-1).astype(int),
-                    RANK=lambda x: x['RANK'].astype(str).str.strip().str.upper()
+        rank_lookup = {}
+        for df_fonte in [df_original, df_resultado]:
+            if 'RANK' in df_fonte.columns and 'CODIGO_PRODUTO' in df_fonte.columns:
+                rank_prod_map = (
+                    df_fonte[['CODIGO_PRODUTO', 'RANK']]
+                    .dropna(subset=['CODIGO_PRODUTO'])
+                    .assign(
+                        CODIGO_PRODUTO=lambda x: pd.to_numeric(x['CODIGO_PRODUTO'], errors='coerce').fillna(-1).astype(int),
+                        RANK=lambda x: x['RANK'].astype(str).str.strip().str.upper()
+                    )
                 )
-            )
-            rank_prod_map = rank_prod_map[rank_prod_map['RANK'].isin(['A+', 'A-', 'B+', 'B-', 'C+', 'C-', 'A', 'B', 'C'])].drop_duplicates(subset=['CODIGO_PRODUTO'])
-            for p_cod, r_val in zip(rank_prod_map['CODIGO_PRODUTO'], rank_prod_map['RANK']):
-                if p_cod > 0:
-                    rank_lookup[p_cod] = r_val
+                rank_prod_map = rank_prod_map[rank_prod_map['RANK'].isin(['A+', 'A-', 'B+', 'B-', 'C+', 'C-', 'A', 'B', 'C'])].drop_duplicates(subset=['CODIGO_PRODUTO'])
+                for p_cod, r_val in zip(rank_prod_map['CODIGO_PRODUTO'], rank_prod_map['RANK']):
+                    if p_cod > 0:
+                        rank_lookup[p_cod] = r_val
         df_export['RANK'] = (
             pd.to_numeric(df_export['CODIGO_PRODUTO'], errors='coerce')
             .fillna(-1)
@@ -1068,6 +1042,16 @@ def processar_calculos():
         else:
             cols_atuais.append('RANK')
         df_export = df_export[cols_atuais]
+
+        # Aplica o filtro final por Ranking ABC (A, B, C ou T=Todos)
+        if filtro_rank in ['A', 'B', 'C']:
+            antes_rank = len(df_export)
+            df_export = df_export[
+                df_export['RANK'].astype(str).str.strip().str.upper().str.startswith(filtro_rank)
+            ].copy()
+            print(f"=> Filtro de Ranking '{filtro_rank}' aplicado: de {antes_rank} para {len(df_export)} linhas.")
+        else:
+            print("=> Filtro de Ranking: Todos (A, B e C) mantidos.")
         
     # Ordena pelo código do produto e depois pela empresa
     if 'CODIGO_PRODUTO' in df_export.columns and 'EMPRESA' in df_export.columns:

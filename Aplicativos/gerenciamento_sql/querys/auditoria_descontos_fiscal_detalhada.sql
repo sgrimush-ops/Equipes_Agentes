@@ -52,14 +52,19 @@ FROM (
             CF.CODPRODUTO AS COD_PRODUTO,
             P.DESCCOMPLETA AS PRODUTO,
             CF.QUANTIDADE AS QTD_VENDIDA,
-            ROUND(NVL(CF.VLRITEM, 0) + NVL(CF.VLRDESCONTO, 0), 2) AS VLR_BRUTO_NUM,
+            ROUND(NVL(CF.VLRITEM, 0), 2) AS VLR_BRUTO_NUM,
             ROUND(
                 CASE
                     WHEN L.METODO = 'mtDescontoCupom' THEN NVL(CF.VLRDESCONTO, L.VLR_DESC_LOG_FISCAL)
                     ELSE NVL(L.VLR_DESC_LOG_FISCAL, NVL(CF.VLRDESCONTO, 0))
                 END,
             2) AS VLR_DESC_NUM,
-            ROUND(NVL(CF.VLRITEM, 0), 2) AS VLR_LIQ_NUM,
+            ROUND(
+                CASE
+                    WHEN L.METODO = 'mtDescontoCupom' THEN NVL(CF.VLRITEM, 0) - NVL(CF.VLRDESCONTO, NVL(L.VLR_DESC_LOG_FISCAL, 0))
+                    ELSE NVL(CF.VLRITEM, 0) - NVL(L.VLR_DESC_LOG_FISCAL, NVL(CF.VLRDESCONTO, 0))
+                END,
+            2) AS VLR_LIQ_NUM,
             CF.SEQOPERADOR AS ID_OPERADOR,
             UOP.CODUSUARIO AS LOGIN_OPERADOR,
             UOP.NOME AS NOME_OPERADOR_CAIXA,
@@ -98,6 +103,14 @@ FROM (
         'R$ ' || TO_CHAR(NVL(U.VLR_BRUTO_NUM, 0), 'FM999G999G990D00', 'NLS_NUMERIC_CHARACTERS = '',.''') AS VLR_BRUTO_ITEM,
         'R$ ' || TO_CHAR(NVL(U.VLR_DESC_NUM, 0), 'FM999G999G990D00', 'NLS_NUMERIC_CHARACTERS = '',.''') AS VLR_DESCONTO,
         'R$ ' || TO_CHAR(NVL(U.VLR_LIQ_NUM, 0), 'FM999G999G990D00', 'NLS_NUMERIC_CHARACTERS = '',.''') AS VLR_LIQUIDO_PAGO,
+        'R$ ' || TO_CHAR(
+            CASE
+                WHEN NVL(U.QTD_VENDIDA, 0) > 0 THEN ROUND(NVL(U.VLR_LIQ_NUM, 0) / U.QTD_VENDIDA, 2)
+                ELSE 0
+            END,
+            'FM999G999G990D00',
+            'NLS_NUMERIC_CHARACTERS = '',.'''
+        ) AS VLR_UNITARIO_PAGO,
         CASE
             WHEN NVL(U.VLR_BRUTO_NUM, 0) > 0 THEN TO_CHAR(ROUND((NVL(U.VLR_DESC_NUM, 0) / U.VLR_BRUTO_NUM) * 100, 2), 'FM999G990D00', 'NLS_NUMERIC_CHARACTERS = '',.''') || ' %'
             ELSE '0,00 %'

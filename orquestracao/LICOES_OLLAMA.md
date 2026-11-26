@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `17`
-- **Total de Lições Ensinadas pela IA Online**: `19`
-- **Última Atualização**: `25/11/2026 17:06:20`
+- **Total de Tarefas Executadas pelo Ollama**: `22`
+- **Total de Lições Ensinadas pela IA Online**: `22`
+- **Última Atualização**: `26/11/2026 16:25:09`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ollama.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -127,3 +127,21 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **CONSINCO.GE_EMPRESA nao possui coluna NOMERAZAO; para obter o nome/razao social da loja, cruzar GE_EMPRESA.SEQPESSOA = GE_PESSOA.SEQPESSOA e projetar GE_PESSOA.NOMERAZAO**
 - ❌ **Como NÃO fazer**: `LEFT JOIN CONSINCO.GE_EMPRESA EMP ON E.NROEMPRESA = EMP.NROEMPRESA -> SELECT EMP.NOMERAZAO`
 - ✅ **Como FAZER**: `LEFT JOIN CONSINCO.GE_EMPRESA EMP ON E.NROEMPRESA = EMP.NROEMPRESA LEFT JOIN CONSINCO.GE_PESSOA GP ON EMP.SEQPESSOA = GP.SEQPESSOA -> SELECT GP.NOMERAZAO`
+
+### 📌 Lição #20 — Categoria: `SQL` (2026-11-26 09:40:35)
+- **Erro Identificado na Revisão**: Somou CF.VLRITEM + CF.VLRDESCONTO como bruto e exibiu CF.VLRITEM como liquido na MFL_CUPOMFISCAL
+- **Regra Definitiva Aprendida**: **Na tabela CONSINCO.MFL_CUPOMFISCAL, CF.VLRITEM ja e o valor BRUTO do item antes do desconto. O liquido pago e CF.VLRITEM - VLR_DESCONTO (subtraindo internamente dentro do CASE).**
+- ❌ **Como NÃO fazer**: `ROUND(NVL(CF.VLRITEM, 0) + NVL(CF.VLRDESCONTO, 0), 2) AS VLR_BRUTO_NUM, ROUND(NVL(CF.VLRITEM, 0), 2) AS VLR_LIQ_NUM`
+- ✅ **Como FAZER**: `ROUND(NVL(CF.VLRITEM, 0), 2) AS VLR_BRUTO_NUM, ROUND(CASE WHEN L.METODO = 'mtDescontoCupom' THEN NVL(CF.VLRITEM, 0) - NVL(CF.VLRDESCONTO, NVL(L.VLR_DESC_LOG_FISCAL, 0)) ELSE NVL(CF.VLRITEM, 0) - NVL(L.VLR_DESC_LOG_FISCAL, NVL(CF.VLRDESCONTO, 0)) END, 2) AS VLR_LIQ_NUM`
+
+### 📌 Lição #21 — Categoria: `SQL` (2026-11-26 09:46:00)
+- **Erro Identificado na Revisão**: Truncamento no final da query e uso desnecessario de CASE WHEN SYSDATE IS NOT NULL THEN (TRUNC(SYSDATE - 1))
+- **Regra Definitiva Aprendida**: **Sempre concluir todas as clausulas FROM, JOIN, ORDER BY e o parentese final do SELECT * FROM (...), e usar TRUNC(SYSDATE - 1) diretamente sem envolver em CASE WHEN SYSDATE IS NOT NULL**
+- ❌ **Como NÃO fazer**: `WHERE C.DTAENTRADASAIDA = CASE WHEN SYSDATE IS NOT NULL THEN (TRUNC(SYSDATE - 1)) END`
+- ✅ **Como FAZER**: `WHERE C.DTAENTRADASAIDA = TRUNC(SYSDATE - 1)`
+
+### 📌 Lição #22 — Categoria: `PYTHON` (2026-11-26 15:57:13)
+- **Erro Identificado na Revisão**: Uso de argumentos de read_csv (sep, encoding) em pd.read_parquet e busca nao recursiva de query.parquet
+- **Regra Definitiva Aprendida**: **pd.read_parquet aceita apenas o caminho do arquivo sem sep ou encoding. Sempre localizar query.parquet recursivamente em Aplicativos com glob(..., recursive=True) e max(..., key=os.path.getmtime), identificando colunas dinamicamente.**
+- ❌ **Como NÃO fazer**: `df = pd.read_parquet(query_path, sep=';', encoding='utf-8-sig')`
+- ✅ **Como FAZER**: `df = pd.read_parquet(path_parquet)`

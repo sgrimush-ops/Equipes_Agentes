@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 17,
-  "total_licoes": 19,
+  "total_execucoes": 22,
+  "total_licoes": 22,
   "licoes": [
     {
       "id": 1,
@@ -172,6 +172,33 @@
       "regra_aprendida": "CONSINCO.GE_EMPRESA nao possui coluna NOMERAZAO; para obter o nome/razao social da loja, cruzar GE_EMPRESA.SEQPESSOA = GE_PESSOA.SEQPESSOA e projetar GE_PESSOA.NOMERAZAO",
       "exemplo_errado": "LEFT JOIN CONSINCO.GE_EMPRESA EMP ON E.NROEMPRESA = EMP.NROEMPRESA -> SELECT EMP.NOMERAZAO",
       "exemplo_correto": "LEFT JOIN CONSINCO.GE_EMPRESA EMP ON E.NROEMPRESA = EMP.NROEMPRESA LEFT JOIN CONSINCO.GE_PESSOA GP ON EMP.SEQPESSOA = GP.SEQPESSOA -> SELECT GP.NOMERAZAO"
+    },
+    {
+      "id": 20,
+      "data": "2026-11-26 09:40:35",
+      "categoria": "sql",
+      "erro_observado": "Somou CF.VLRITEM + CF.VLRDESCONTO como bruto e exibiu CF.VLRITEM como liquido na MFL_CUPOMFISCAL",
+      "regra_aprendida": "Na tabela CONSINCO.MFL_CUPOMFISCAL, CF.VLRITEM ja e o valor BRUTO do item antes do desconto. O liquido pago e CF.VLRITEM - VLR_DESCONTO (subtraindo internamente dentro do CASE).",
+      "exemplo_errado": "ROUND(NVL(CF.VLRITEM, 0) + NVL(CF.VLRDESCONTO, 0), 2) AS VLR_BRUTO_NUM, ROUND(NVL(CF.VLRITEM, 0), 2) AS VLR_LIQ_NUM",
+      "exemplo_correto": "ROUND(NVL(CF.VLRITEM, 0), 2) AS VLR_BRUTO_NUM, ROUND(CASE WHEN L.METODO = 'mtDescontoCupom' THEN NVL(CF.VLRITEM, 0) - NVL(CF.VLRDESCONTO, NVL(L.VLR_DESC_LOG_FISCAL, 0)) ELSE NVL(CF.VLRITEM, 0) - NVL(L.VLR_DESC_LOG_FISCAL, NVL(CF.VLRDESCONTO, 0)) END, 2) AS VLR_LIQ_NUM"
+    },
+    {
+      "id": 21,
+      "data": "2026-11-26 09:46:00",
+      "categoria": "sql",
+      "erro_observado": "Truncamento no final da query e uso desnecessario de CASE WHEN SYSDATE IS NOT NULL THEN (TRUNC(SYSDATE - 1))",
+      "regra_aprendida": "Sempre concluir todas as clausulas FROM, JOIN, ORDER BY e o parentese final do SELECT * FROM (...), e usar TRUNC(SYSDATE - 1) diretamente sem envolver em CASE WHEN SYSDATE IS NOT NULL",
+      "exemplo_errado": "WHERE C.DTAENTRADASAIDA = CASE WHEN SYSDATE IS NOT NULL THEN (TRUNC(SYSDATE - 1)) END",
+      "exemplo_correto": "WHERE C.DTAENTRADASAIDA = TRUNC(SYSDATE - 1)"
+    },
+    {
+      "id": 22,
+      "data": "2026-11-26 15:57:13",
+      "categoria": "python",
+      "erro_observado": "Uso de argumentos de read_csv (sep, encoding) em pd.read_parquet e busca nao recursiva de query.parquet",
+      "regra_aprendida": "pd.read_parquet aceita apenas o caminho do arquivo sem sep ou encoding. Sempre localizar query.parquet recursivamente em Aplicativos com glob(..., recursive=True) e max(..., key=os.path.getmtime), identificando colunas dinamicamente.",
+      "exemplo_errado": "df = pd.read_parquet(query_path, sep=';', encoding='utf-8-sig')",
+      "exemplo_correto": "df = pd.read_parquet(path_parquet)"
     }
   ]
 }

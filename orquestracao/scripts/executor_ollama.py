@@ -17,6 +17,7 @@ import ssl
 import sys
 import json
 import time
+import uuid
 import http.cookiejar
 import urllib.request
 import urllib.error
@@ -326,6 +327,7 @@ def chamar_isma(
             print(f"🔄 [ISMA] Tentando próximo modelo na cascata: {modelo_escolhido}...")
 
         payload = {
+            "conversation_id": str(uuid.uuid4()),
             "messages": [
                 {
                     "role": "user",

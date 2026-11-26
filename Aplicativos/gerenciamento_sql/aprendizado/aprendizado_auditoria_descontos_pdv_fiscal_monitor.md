@@ -44,3 +44,11 @@ A auditoria real de senhas de Fiscais de Caixa / Supervisores fica armazenada no
    - Em `MFL_CUPOMFISCAL`: o código do produto é **`CF.CODPRODUTO`** (e não `SEQPRODUTO`).
    - Em `MFL_TIPOACRESCDESCTO`: a descrição é **`T.TIPOACRESCDESCTO`** (e não `DESCRICAO`).
    - Em `MFL_DFITEMACRESCDESCTO`: o valor do desconto é **`A.VALOR`** (e não `VLRACRESCDESCTO`), e o join com `MFL_DOCTOFISCAL` é por **`A.SEQNF = D.SEQNF AND A.NROEMPRESA = D.NROEMPRESA`**.
+
+5. **`MFL_CUPOMFISCAL.VLRITEM` já é o Valor BRUTO (Regra Crítica de Cálculo):**
+   - Na tabela `CONSINCO.MFL_CUPOMFISCAL`, a coluna **`CF.VLRITEM` já armazena o valor BRUTO do item** (preço cheio × quantidade, antes do desconto).
+   - **Proibição:** Nunca some `CF.VLRITEM + CF.VLRDESCONTO` achando que `CF.VLRITEM` é líquido, pois isso duplica o desconto no bruto e exibe o bruto como se fosse o valor pago.
+   - **Fórmula Validada:**
+     - `VLR_BRUTO_NUM` = `ROUND(NVL(CF.VLRITEM, 0), 2)`
+     - `VLR_LIQ_NUM` = `ROUND(CF.VLRITEM - VLR_DESCONTO, 2)` (aplicando a subtração internamente em cada ramo `THEN`/`ELSE` do `CASE` para evitar `ORA-00936` no Consinco).
+     - `VLR_UNITARIO_PAGO` = `ROUND(VLR_LIQ_NUM / QTD_VENDIDA, 2)` (protegido contra divisão por zero).
