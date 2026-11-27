@@ -222,58 +222,252 @@ class MixProcessor:
             except Exception as e:
                 print(f"[MixProcessor] Tentativa de clique na aba via OCR: {e}")
 
-        # 4. Analisar grid "Espécie de Endereço" e ler dinamicamente a embalagem do produto (ex: CX 120, DP 60) e dimensões
+        # 4. Analisar grid "Espécie de Endereço" e ler dinamicamente Embalagem, Lastro e Altura da linha PULMAO
         if update_callback:
             update_callback({'status': 'Lendo configuração de Pulmão/Apanha e preenchendo Seleção Inversa...'})
 
-        dados_pulmao = {'embalagem': None, 'lastro': '100', 'altura': '50', 'est_min': '0,000'}
+        dados_pulmao = {'embalagem': None, 'lastro': None, 'altura': None, 'est_min': '0,000'}
         coord_selecao_inversa = self.coords.get('linha_selecao_inversa_mix')
         coord_pulmao = self.coords.get('linha_pulmao_mix')
 
-        # Realiza varredura no grid para capturar com precisão a embalagem ativa do produto
+        def _ler_clipboard(tentativas=5):
+            import ctypes
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
+            for _ in range(tentativas):
+                if user32.OpenClipboard(0):
+                    try:
+                        h_data = user32.GetClipboardData(13)
+                        if h_data:
+                            ptr = kernel32.GlobalLock(h_data)
+                            if ptr:
+                                try:
+                                    val = ctypes.wstring_at(ptr).strip()
+                                    if val:
+                                        return val
+                                finally:
+                                    kernel32.GlobalUnlock(h_data)
+                    except Exception:
+                        pass
+                    finally:
+                        user32.CloseClipboard()
+                time.sleep(0.08)
+            return ""
+
+        def _limpar_clipboard():
+            try:
+                import ctypes
+                user32 = ctypes.windll.user32
+                if user32.OpenClipboard(0):
+                    try:
+                        user32.EmptyClipboard()
+                    finally:
+                        user32.CloseClipboard()
+            except Exception:
+                pass
+
+        def _extrair_inteiro_str(texto):
+            t = str(texto or "").strip().replace(".", "").replace(",", ".")
+            try:
+                num = float(t)
+                return str(int(round(num)))
+            except Exception:
+                import re as _re
+                m = _re.search(r"\d+", str(texto or ""))
+                return m.group(0) if m else ""
+
+        # 4a. Leitura dinâmica via OCR localizando as linhas PULMAO / SELECAO INVERSA e os cabeçalhos do grid
+        cy_pulmao_ocr = None
+        cy_sel_inv_ocr = None
+        b_emb_hdr = None
+        b_las_hdr = None
+        b_alt_hdr = None
+
+        def _ler_linha_especie_com_separador(img_bgr, res_1x, cy_linha, ocr_inst):
+            if cy_linha is None or not res_1x or not ocr_inst:
+                return None, None, None
+            box_emb = next((b for b, t, _ in res_1x if "EMBAL" in t.upper()), None)
+            box_las = next((b for b, t, _ in res_1x if "LASTRO" in t.upper()), None)
+            box_alt = next((b for b, t, _ in res_1x if "ALTURA" in t.upper()), None)
+            if not box_emb or not box_las:
+                return None, None, None
+
+            y = int(round(cy_linha))
+            h_img, w_img = img_bgr.shape[:2]
+            y1 = max(0, y - 8)
+            y2 = min(h_img, y + 8)
+            if y2 <= y1:
+                return None, None, None
+
+            x1_e = max(0, int(box_emb[0][0]) - 20)
+            x2_e = min(w_img, int(box_las[0][0]) - 6)
+            x1_l = max(0, int(box_las[0][0]) - 6)
+            x2_l = min(w_img, int(box_las[2][0]) + 6)
+            x1_a = min(w_img, x2_l + 2)
+            x2_a = min(w_img, (int(box_alt[2][0]) + 10) if box_alt else (x2_l + 40))
+
+            if x2_e <= x1_e or x2_l <= x1_l or x2_a <= x1_a:
+                return None, None, None
+
+            h_crop = (y2 - y1) * 3
+            sep = cv2.putText(
+                np.full((h_crop, 28, 3), 255, np.uint8),
+                "-",
+                (4, max(20, int(h_crop * 0.65))),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.9,
+                (0, 0, 0),
+                2,
+            )
+            c1 = cv2.resize(img_bgr[y1:y2, x1_e:x2_e], None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+            c2 = cv2.resize(img_bgr[y1:y2, x1_l:x2_l], None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+            c3 = cv2.resize(img_bgr[y1:y2, x1_a:x2_a], None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+            if np.mean(c1) < 128:
+                c1 = cv2.bitwise_not(c1)
+                c2 = cv2.bitwise_not(c2)
+                c3 = cv2.bitwise_not(c3)
+            res_sep, _ = ocr_inst(np.hstack([c1, sep, c2, sep, c3]))
+            if not res_sep:
+                return None, None, None
+
+            texto_junto = " ".join([t.strip() for _, t, _ in res_sep])
+            partes = [p.strip() for p in texto_junto.split("-")]
+            if len(partes) >= 3:
+                emb_lida = partes[0] or None
+                las_lido = _extrair_inteiro_str(partes[1])
+                alt_lida = _extrair_inteiro_str(partes[2])
+                return emb_lida, las_lido or None, alt_lida or None
+            return None, None, None
+
         try:
             import re
             img_grid = pyautogui.screenshot()
-            img_np = np.array(img_grid)
+            img_bgr = cv2.cvtColor(np.array(img_grid), cv2.COLOR_RGB2BGR)
             ocr = self._get_ocr()
             if ocr:
-                res_grid, _ = ocr(img_np)
+                res_grid, _ = ocr(np.array(img_grid))
                 if res_grid:
-                    for it in res_grid:
-                        txt = it[1].strip()
-                        cy = (it[0][0][1] + it[0][2][1]) / 2.0
-                        cx = (it[0][0][0] + it[0][2][0]) / 2.0
-                        
-                        # Faixa vertical do grid de Espécie de Endereço (y entre 670 e 750)
-                        if 670 <= cy <= 750:
-                            # Detecta Embalagem (CX 120, DP 60, CX 24, UN 1, etc.)
-                            m_emb = re.search(r'(CX|DP|UN|FD|PCT|PC|CJ|KG|LT)\s*\.?\s*\d+', txt.upper())
-                            if m_emb:
-                                if dados_pulmao['embalagem'] is None or cy > 700:
-                                    dados_pulmao['embalagem'] = m_emb.group(0).replace('.', '').strip()
-                            
-                            # Detecta Lastro na coluna de Lastro (X entre 480 e 540)
-                            if 480 <= cx <= 540 and txt.isdigit() and len(txt) <= 3:
-                                dados_pulmao['lastro'] = txt
-                                
-                            # Detecta Altura na coluna de Altura (X entre 545 e 590)
-                            if 545 <= cx <= 590 and txt.isdigit() and len(txt) <= 3:
-                                dados_pulmao['altura'] = txt
-        except Exception as e:
-            print(f"[MixProcessor] Leitura do grid de abastecimento: {e}")
+                    tokens = []
+                    cy_pulmao = coord_pulmao[1] if coord_pulmao else None
 
-        # Se nenhuma embalagem específica foi lida, fallback padrão
+                    for box, txt, _ in res_grid:
+                        txt_clean = txt.strip()
+                        txt_up = txt_clean.upper()
+                        cx = (box[0][0] + box[2][0]) / 2.0
+                        cy = (box[0][1] + box[2][1]) / 2.0
+                        tokens.append((cx, cy, txt_clean, txt_up))
+
+                        if "PULMA" in txt_up:
+                            cy_pulmao = cy
+                            cy_pulmao_ocr = cy
+                        elif "SELEC" in txt_up and "INVERS" in txt_up:
+                            cy_sel_inv_ocr = cy
+                        elif "EMBAL" in txt_up:
+                            b_emb_hdr = box
+                        elif "LASTRO" in txt_up:
+                            b_las_hdr = box
+                        elif "ALTURA" in txt_up:
+                            b_alt_hdr = box
+
+                    if cy_pulmao is not None:
+                        linha_tokens = sorted(
+                            [t for t in tokens if abs(t[1] - cy_pulmao) <= 12],
+                            key=lambda item: item[0]
+                        )
+                        numeros_linha = []
+                        x_lastro_hdr = ((b_las_hdr[0][0] + b_las_hdr[2][0]) / 2.0) if b_las_hdr else None
+                        x_altura_hdr = ((b_alt_hdr[0][0] + b_alt_hdr[2][0]) / 2.0) if b_alt_hdr else None
+
+                        for cx, cy, txt_clean, txt_up in linha_tokens:
+                            m_emb = re.search(r'(CX|DP|UN|FD|PCT|PC|CJ|KG|LT)\s*\.?\s*\d+', txt_up)
+                            if m_emb and dados_pulmao['embalagem'] is None:
+                                dados_pulmao['embalagem'] = m_emb.group(0).replace('.', '').strip()
+
+                            if txt_clean.isdigit() and len(txt_clean) <= 3:
+                                if x_lastro_hdr is not None and abs(cx - x_lastro_hdr) <= 30:
+                                    dados_pulmao['lastro'] = txt_clean
+                                elif x_altura_hdr is not None and abs(cx - x_altura_hdr) <= 30:
+                                    dados_pulmao['altura'] = txt_clean
+                                elif cx > (coord_pulmao[0] + 20 if coord_pulmao else 350):
+                                    numeros_linha.append(txt_clean)
+
+                        if dados_pulmao['lastro'] is None and len(numeros_linha) >= 1:
+                            dados_pulmao['lastro'] = numeros_linha[0]
+                        if dados_pulmao['altura'] is None and len(numeros_linha) >= 2:
+                            dados_pulmao['altura'] = numeros_linha[1]
+
+                        # Se 1x não leu Lastro ou Altura (ex: 1 dígito como 9 e 3), usa crop ampliado 3x com separador '-'
+                        if not dados_pulmao['lastro'] or not dados_pulmao['altura']:
+                            emb_s, las_s, alt_s = _ler_linha_especie_com_separador(img_bgr, res_grid, cy_pulmao, ocr)
+                            if emb_s and not dados_pulmao['embalagem']:
+                                dados_pulmao['embalagem'] = emb_s
+                            if las_s and not dados_pulmao['lastro']:
+                                dados_pulmao['lastro'] = las_s
+                            if alt_s and not dados_pulmao['altura']:
+                                dados_pulmao['altura'] = alt_s
+        except Exception as e:
+            print(f"[MixProcessor] Leitura do grid de abastecimento via OCR: {e}")
+
+        # 4b. Fallback confiável via Clipboard (clica na linha PULMAO e copia Embalagem/Lastro/Altura com Tab + Ctrl+C)
+        if coord_pulmao and (not dados_pulmao['lastro'] or not dados_pulmao['altura']):
+            try:
+                self._click(coord_pulmao)
+                time.sleep(0.25)
+                if not dados_pulmao['embalagem']:
+                    _limpar_clipboard()
+                    time.sleep(0.05)
+                    pyautogui.hotkey('ctrl', 'c')
+                    time.sleep(0.18)
+                    emb_clip = _ler_clipboard()
+                    if emb_clip:
+                        dados_pulmao['embalagem'] = emb_clip
+
+                pyautogui.press('tab')
+                time.sleep(0.18)
+                if not dados_pulmao['lastro']:
+                    _limpar_clipboard()
+                    time.sleep(0.05)
+                    pyautogui.hotkey('ctrl', 'c')
+                    time.sleep(0.18)
+                    l_clip = _extrair_inteiro_str(_ler_clipboard())
+                    if l_clip:
+                        dados_pulmao['lastro'] = l_clip
+
+                pyautogui.press('tab')
+                time.sleep(0.18)
+                if not dados_pulmao['altura']:
+                    _limpar_clipboard()
+                    time.sleep(0.05)
+                    pyautogui.hotkey('ctrl', 'c')
+                    time.sleep(0.18)
+                    a_clip = _extrair_inteiro_str(_ler_clipboard())
+                    if a_clip:
+                        dados_pulmao['altura'] = a_clip
+
+                # Sai do modo de edição da linha PULMAO antes de clicar na linha SELECAO INVERSA
+                pyautogui.press('esc')
+                time.sleep(0.12)
+            except Exception as e:
+                print(f"[MixProcessor] Leitura do grid via clipboard: {e}")
+
+        # Se não foi possível ler Lastro ou Altura reais do Pulmão, aborta para pausar em vez de gravar 100/50 errado
+        if not dados_pulmao.get('lastro') or not dados_pulmao.get('altura'):
+            print(f"[MixProcessor] Não foi possível ler Lastro/Altura do Pulmão ({dados_pulmao}). Solicitando intervenção manual.")
+            return False
+
         if not dados_pulmao.get('embalagem'):
             dados_pulmao['embalagem'] = 'CX 120'
 
-        # Usa estritamente a coordenada salva calibrada pelo usuário
-        coord_alvo = coord_selecao_inversa or coord_pulmao
+        # Usa coordenada detectada pelo OCR (coluna Embalagem + linha Seleção Inversa) com fallback para coords.json
+        if cy_sel_inv_ocr is not None and b_emb_hdr is not None:
+            x_emb_center = int((b_emb_hdr[0][0] + b_emb_hdr[2][0]) / 2.0)
+            coord_alvo = [x_emb_center, int(round(cy_sel_inv_ocr))]
+        else:
+            coord_alvo = coord_selecao_inversa or coord_pulmao
 
         emb = dados_pulmao.get('embalagem')
-        raw_lastro = dados_pulmao.get('lastro', '100')
-        lastro = raw_lastro if (raw_lastro.isdigit() and len(raw_lastro) <= 3) else '100'
-        raw_altura = dados_pulmao.get('altura', '50')
-        altura = raw_altura if (raw_altura.isdigit() and len(raw_altura) <= 3) else '50'
+        lastro = str(dados_pulmao['lastro']).strip()
+        altura = str(dados_pulmao['altura']).strip()
         est_min = '0,000'
 
         self._salvar_print_debug("04_leitura_pulmao_concluida", draw_point=coord_pulmao, info_texto=f"Dados lidos: Embalagem={emb} | Lastro={lastro} | Altura={altura} | EstMin={est_min}")
@@ -325,6 +519,31 @@ class MixProcessor:
         self._salvar_print_debug("09_apos_digitar_estmin", info_texto=f"Est. Mínimo digitado: {est_min}")
         pyautogui.press('tab')
         time.sleep(0.3)
+
+        # 5. Conferência obrigatória antes de gravar: garantir que SELECAO INVERSA ficou idêntica ao PULMAO
+        try:
+            ocr_conf = self._get_ocr()
+            if ocr_conf:
+                shot_conf = pyautogui.screenshot()
+                img_conf_bgr = cv2.cvtColor(np.array(shot_conf), cv2.COLOR_RGB2BGR)
+                res_conf, _ = ocr_conf(np.array(shot_conf))
+                cy_sel_conf = cy_sel_inv_ocr or (coord_alvo[1] if coord_alvo else None)
+                if res_conf:
+                    for b_c, t_c, _ in res_conf:
+                        if "SELEC" in t_c.upper() and "INVERS" in t_c.upper():
+                            cy_sel_conf = (b_c[0][1] + b_c[2][1]) / 2.0
+                            break
+                emb_sel, las_sel, alt_sel = _ler_linha_especie_com_separador(img_conf_bgr, res_conf, cy_sel_conf, ocr_conf)
+                norm_emb_esp = "".join(c for c in str(emb).upper() if c.isalnum())
+                norm_emb_sel = "".join(c for c in str(emb_sel or "").upper() if c.isalnum())
+                if (las_sel != lastro) or (alt_sel != altura) or (norm_emb_sel and norm_emb_esp not in norm_emb_sel and norm_emb_sel not in norm_emb_esp):
+                    print(
+                        f"[MixProcessor] Conferência pré-F4 falhou! Esperado=({emb}, {lastro}, {altura}), "
+                        f"Lido na Seleção Inversa=({emb_sel}, {las_sel}, {alt_sel}). Abortando F4 para evitar erro em loop."
+                    )
+                    return False
+        except Exception as e_conf:
+            print(f"[MixProcessor] Aviso na conferência pré-F4: {e_conf}")
 
         # 6. Salva a operação com F4
         if update_callback:

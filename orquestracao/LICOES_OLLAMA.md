@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
 - **Total de Tarefas Executadas pelo Ollama**: `22`
-- **Total de Lições Ensinadas pela IA Online**: `22`
-- **Última Atualização**: `26/11/2026 16:25:09`
+- **Total de Lições Ensinadas pela IA Online**: `23`
+- **Última Atualização**: `27/11/2026 14:57:36`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ollama.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -145,3 +145,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **pd.read_parquet aceita apenas o caminho do arquivo sem sep ou encoding. Sempre localizar query.parquet recursivamente em Aplicativos com glob(..., recursive=True) e max(..., key=os.path.getmtime), identificando colunas dinamicamente.**
 - ❌ **Como NÃO fazer**: `df = pd.read_parquet(query_path, sep=';', encoding='utf-8-sig')`
 - ✅ **Como FAZER**: `df = pd.read_parquet(path_parquet)`
+
+### 📌 Lição #23 — Categoria: `PYTHON` (2026-11-27 14:57:36)
+- **Erro Identificado na Revisão**: Duplicar logica de popup Consinco, usar valores default 100/50 ao falhar OCR de 1 digito ou salvar F4 sem conferir Selecao Inversa
+- **Regra Definitiva Aprendida**: **Usar PopupConsincoHelper compartilhado; para grid usar crop 3x com separador e fallback Clipboard (Ctrl+C + Tab + Esc); abortar se Lastro/Altura falharem sem gravar 100/50; conferir Selecao Inversa via OCR antes do F4**
+- ❌ **Como NÃO fazer**: `lastro = raw_lastro if raw_lastro.isdigit() else '100'`
+- ✅ **Como FAZER**: `if not dados_pulmao.get('lastro') or not dados_pulmao.get('altura'): return False`

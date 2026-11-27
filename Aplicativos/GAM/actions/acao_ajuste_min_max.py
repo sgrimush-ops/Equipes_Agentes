@@ -12,6 +12,7 @@ import numpy as np
 import ctypes
 import re
 from actions.base_action import BaseAction
+from core.popup_consinco_helper import PopupConsincoHelper
 
 
 
@@ -213,59 +214,19 @@ class AcaoAjusteMinMax(BaseAction):
                 if template is not None:
                     templates_cv2.append((img_path, template))
 
-        def detectar_aviso_popup(timeout_segundos=2.0, confianca=0.8):
-            if not templates_cv2:
-                return False
+        popup_helper = PopupConsincoHelper(
+            templates_cv2=templates_cv2,
+            update_callback=update_callback,
+            stop_event=stop_event,
+        )
 
-            inicio = time.time()
-            while (time.time() - inicio) < timeout_segundos:
-                try:
-                    tela_pil = pyautogui.screenshot()
-                    tela_bgr = cv2.cvtColor(np.array(tela_pil), cv2.COLOR_RGB2BGR)
-                except Exception:
-                    return False
-
-                for _, template in templates_cv2:
-                    try:
-                        res = cv2.matchTemplate(
-                            tela_bgr,
-                            template,
-                            cv2.TM_CCOEFF_NORMED
-                        )
-                        _, max_val, _, _ = cv2.minMaxLoc(res)
-                        if max_val >= confianca:
-                            return True
-                    except Exception:
-                        pass
-
-                time.sleep(0.3)
-
-            return False
-
-        def confirmar_popup_sim():
-            # Em alguns ambientes o atalho funciona via ALT+S; em outros, S/Enter.
-            pyautogui.hotkey('alt', 's')
-            time.sleep(0.3)
-            pyautogui.press('s')
-            time.sleep(0.3)
-            pyautogui.press('enter')
-            time.sleep(0.5)
-
-        def tratar_popup_seguro(timeout_detect=0.2, contexto_log=""):
-            if detectar_aviso_popup(timeout_segundos=timeout_detect):
-                if update_callback:
-                    update_callback({'log': f'Popup detectado {contexto_log}. Confirmando Sim (S)...'})
-                confirmar_popup_sim()
-                
-                # Segunda validação: verificar se sumiu
-                if detectar_aviso_popup(timeout_segundos=1.0):
-                    msg_erro = f'Popup persistente detectado {contexto_log} após tentativa de confirmação. Operação abortada por segurança!'
-                    if update_callback:
-                        update_callback({'error': msg_erro})
-                    if stop_event:
-                        stop_event.set()
-                    return False
-            return True
+        def tratar_popup_seguro(timeout_detect=0.3, contexto_log="", codigo_prod=None):
+            return popup_helper.tratar_popup_seguro(
+                timeout_detect=timeout_detect,
+                contexto_log=contexto_log,
+                codigo_prod=codigo_prod,
+                auto_corrigir_inversa=True,
+            )
 
         CF_UNICODETEXT = 13
 
@@ -393,8 +354,8 @@ class AcaoAjusteMinMax(BaseAction):
             pyautogui.press('f2')
             time.sleep(0.5)
             
-            # Se a limpeza abrir popup de caracteres especiais, confirmar com Sim.
-            if not tratar_popup_seguro(timeout_detect=0.2, contexto_log="após F2 (limpeza)"):
+            # Se a limpeza abrir popup de caracteres especiais, confirmar com Sim; outros erros pausam.
+            if not tratar_popup_seguro(timeout_detect=0.3, contexto_log="após F2 (limpeza)", codigo_prod=codigo_produto):
                 return
             
             # 3. vai digitar o código do produto;
@@ -405,8 +366,8 @@ class AcaoAjusteMinMax(BaseAction):
             pyautogui.press('f8')
             time.sleep(1.2) # Dar tempo para carregar a tela do produto
             
-            # Se a busca carregar produto com acentuação e abrir popup, confirmar com Sim.
-            if not tratar_popup_seguro(timeout_detect=0.2, contexto_log="após F8 (carregar produto)"):
+            # Se a busca carregar produto com acentuação e abrir popup, confirmar com Sim; outros erros pausam.
+            if not tratar_popup_seguro(timeout_detect=0.3, contexto_log="após F8 (carregar produto)", codigo_prod=codigo_produto):
                 return
             
             # 5. mapear a aba local, para isso vamos usar um clique;
@@ -487,8 +448,8 @@ class AcaoAjusteMinMax(BaseAction):
             pyautogui.press('f4')
             time.sleep(1.0) # Dar tempo para processar o save
 
-            # Verificar se ocorreu popup de aviso após a gravação e confirmar com Sim.
-            if not tratar_popup_seguro(timeout_detect=0.2, contexto_log="após F4 (gravação)"):
+            # Verificar se ocorreu popup após a gravação (limpeza confirma; seleção inversa ou erro pausa).
+            if not tratar_popup_seguro(timeout_detect=0.6, contexto_log="após F4 (gravação)", codigo_prod=codigo_produto):
                 return
 
         if update_callback:

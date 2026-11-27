@@ -144,3 +144,24 @@ Ao automatizar grids com componentes de edição embutidos (`TDBGrid` / `TComboB
    - Nunca assuma que qualquer popup com o título "Atenção" seja Seleção Inversa. O Consinco usa o mesmo título para avisos de caracteres especiais na descrição completa, limites e avisos comuns.
    - Leia o texto interno do popup antes de disparar correções: se for aviso de caracteres/acentos, confirme com `Enter` / `Alt+O` e continue; se for a pergunta de Seleção Inversa, execute o fluxo de abastecimento/pulmão.
 
+---
+
+## 6. Padrões Avançados de Popups, Leitura de Grid e Conferência Pré-F4 (GAM / Mix)
+
+1. **Helper Compartilhado de Popups (`PopupConsincoHelper`):**
+   - Centralize detecção, classificação e tratamento de popups do Consinco em um helper único (`core/popup_consinco_helper.py`), evitando duplicação entre ações (`acao_ajuste_min_max.py`, `acao_ajuste_min_max_turbo.py`).
+   - Priorize a detecção via janela modal em foco (`win32gui.GetForegroundWindow()` + `GetWindowRect()`) com OCR restrito ao retângulo do modal; use Template Matching (`cv2.matchTemplate`) apenas como fallback.
+   - Classifique o texto normalizado (sem acentos) em categorias claras: `limpeza_caracteres` (confirma `Alt+S` / `S` / `Enter`), `selecao_inversa` (dispara correção automática no Mix) e `modal_erro` (pausa com `MessageBoxW` + `MB_TOPMOST` para intervenção manual).
+
+2. **Leitura Confiável de Dígitos Curtos no Grid (Crop 3x + Fallback via Clipboard):**
+   - O RapidOCR em escala 1x frequentemente falha ao reconhecer números de 1 dígito isolados em células estreitas (ex: Lastro `9`, Altura `3`).
+   - **Solução em duas camadas:**
+     1. Recorte cada célula/coluna com crop ampliado (`3x`) unido por separador visual (`_ler_linha_especie_com_separador`).
+     2. Se Lastro ou Altura ainda faltarem, use fallback via Clipboard (`Ctrl+C` + `Tab` sequencial na linha `PULMAO`) e pressione `Esc` ao final para sair do modo de edição antes de clicar na linha `SELECAO INVERSA`.
+   - **Proibição de Fallback Hardcoded (`100`/`50`):** Se Lastro ou Altura reais do Pulmão não puderem ser lidos, aborte (`return False`) e pause a execução em vez de gravar valores arbitrários.
+
+3. **Ancoragem Dinâmica por OCR e Conferência Obrigatória Pré-F4:**
+   - Detecte a coordenada alvo da linha `SELECAO INVERSA` dinamicamente via OCR (cruzando centro Y da linha com centro X do cabeçalho `Embalagem`), mantendo `coords.json` como fallback.
+   - Antes de pressionar `F4` para salvar, execute conferência obrigatória via OCR na linha `SELECAO INVERSA` validando paridade de `Embalagem`, `Lastro` e `Altura` com o `PULMAO`; se houver divergência, aborte antes do `F4` para evitar loop de erro no Consinco.
+
+

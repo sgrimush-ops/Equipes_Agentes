@@ -1,6 +1,6 @@
 {
   "total_execucoes": 22,
-  "total_licoes": 22,
+  "total_licoes": 23,
   "licoes": [
     {
       "id": 1,
@@ -199,6 +199,15 @@
       "regra_aprendida": "pd.read_parquet aceita apenas o caminho do arquivo sem sep ou encoding. Sempre localizar query.parquet recursivamente em Aplicativos com glob(..., recursive=True) e max(..., key=os.path.getmtime), identificando colunas dinamicamente.",
       "exemplo_errado": "df = pd.read_parquet(query_path, sep=';', encoding='utf-8-sig')",
       "exemplo_correto": "df = pd.read_parquet(path_parquet)"
+    },
+    {
+      "id": 23,
+      "data": "2026-11-27 14:57:36",
+      "categoria": "python",
+      "erro_observado": "Duplicar logica de popup Consinco, usar valores default 100/50 ao falhar OCR de 1 digito ou salvar F4 sem conferir Selecao Inversa",
+      "regra_aprendida": "Usar PopupConsincoHelper compartilhado; para grid usar crop 3x com separador e fallback Clipboard (Ctrl+C + Tab + Esc); abortar se Lastro/Altura falharem sem gravar 100/50; conferir Selecao Inversa via OCR antes do F4",
+      "exemplo_errado": "lastro = raw_lastro if raw_lastro.isdigit() else '100'",
+      "exemplo_correto": "if not dados_pulmao.get('lastro') or not dados_pulmao.get('altura'): return False"
     }
   ]
 }
