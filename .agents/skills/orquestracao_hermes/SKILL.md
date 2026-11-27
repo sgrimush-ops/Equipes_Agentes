@@ -17,10 +17,10 @@ Sempre que o usuário solicitar a criação de consultas SQL, documentações `V
 - A IA Online analisa o pedido rapidamente, consulta o dicionário/regras essenciais e **define a arquitetura da solução** (quais tabelas usar, quais joins, quais filtros, qual estrutura de código).
 - Em vez de gastar milhares de tokens gerando textos extensos ou rascunhos longos diretamente na nuvem, a IA Online monta um **briefing técnico enxuto** para o Ollama.
 
-### Passo 2 — Execução Braçal pela IA Local (`executor_ollama.py`)
-- A IA Online invoca o executor local via terminal:
+### Passo 2 — Execução Braçal pelo Motor Híbrido (`executor_ia.py`)
+- A IA Online invoca o executor híbrido via terminal (que prioriza o **ISMA GPU** e usa Ollama local apenas como fallback):
   ```powershell
-  python orquestracao/scripts/executor_ollama.py executar `
+  python -u orquestracao/scripts/executor_ia.py executar `
     --categoria "sql" `
     --prompt "Briefing técnico definido pela IA Online..." `
     --saida "caminho/do/arquivo_gerado.sql"
@@ -40,23 +40,23 @@ Sempre que o usuário solicitar a criação de consultas SQL, documentações `V
 ### Passo 4 — Correção e Ensino Imediato à IA Local (Memória Anti-Reincidência)
 - **Se a IA Online encontrar qualquer erro no trabalho do Ollama** (ex.: sintaxe Oracle incorreta, ausência de `/*+ MATERIALIZE */`, uso de comentário `--`, falta de coluna no `GROUP BY`, código fora do padrão):
   1. A IA Online **corrige o arquivo** imediatamente (`edit_file` / `write_file`).
-  2. A IA Online **ensina obrigatoriamente a IA Local** executando o comando `ensinar`:
+  2. A IA Online **ensina obrigatoriamente o executor** executando o comando `ensinar`:
      ```powershell
-     python orquestracao/scripts/executor_ollama.py ensinar `
+     python -u orquestracao/scripts/executor_ia.py ensinar `
        --categoria "sql" `
-       --erro "Descrição exata do erro que o Ollama cometeu" `
-       --regra "Regra clara para o Ollama nunca mais repetir esse erro" `
+       --erro "Descrição exata do erro cometido" `
+       --regra "Regra clara para nunca mais repetir esse erro" `
        --errado "Trecho errado gerado" `
        --correto "Trecho corrigido pela IA Online"
      ```
-- Essa lição fica gravada permanentemente em `orquestracao/memoria_aprendizado_ollama.json` e documentada em `orquestracao/LICOES_OLLAMA.md`, sendo injetada automaticamente no System Prompt do Ollama em todas as próximas execuções!
+- Essa lição fica gravada permanentemente em `orquestracao/memoria_aprendizado_ollama.json` e documentada em `orquestracao/LICOES_OLLAMA.md`, sendo injetada automaticamente no System Prompt em todas as próximas execuções!
 
 ---
 
 ## 📂 Diretórios e Arquivos da Orquestração
 
-- **Executor e Memória Local**:
-  - `orquestracao/scripts/executor_ollama.py` (Motor híbrido + aprendizado contínuo)
+- **Executor e Memória:**
+  - `orquestracao/scripts/executor_ia.py` (Motor híbrido ISMA principal + Ollama fallback + aprendizado contínuo)
   - `orquestracao/memoria_aprendizado_ollama.json` (Banco de lições aprendidas)
   - `orquestracao/LICOES_OLLAMA.md` (Painel legível de evolução do Ollama)
 - **Fila de Tarefas (Hermes <-> Antigravity)**:

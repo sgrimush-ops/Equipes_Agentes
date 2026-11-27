@@ -1,10 +1,10 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `22`
+- **Total de Tarefas Executadas pelo Ollama**: `24`
 - **Total de Lições Ensinadas pela IA Online**: `23`
-- **Última Atualização**: `27/11/2026 14:57:36`
+- **Última Atualização**: `27/11/2026 15:47:51`
 
-> Este arquivo é sincronizado automaticamente pelo `executor_ollama.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
+> Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema para evitar que erros corrigidos pela IA Online se repitam.
 
 ---
 

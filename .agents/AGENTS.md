@@ -1,21 +1,21 @@
-# REGRA #0 — Orquestração Híbrida Obrigatória (IA Online + IA Local Ollama)
+# REGRA #0 — Orquestração Híbrida Obrigatória (IA Online + Motor Híbrido ISMA/Ollama)
 
-Para economizar tokens online e utilizar a IA Local (Ollama em `http://127.0.0.1:11434`), **sem que o usuário precise lembrar ou repetir esta instrução**, todo agente neste workspace deve seguir obrigatoriamente este fluxo:
+Para economizar tokens online e utilizar o servidor **ISMA GPU** (`https://isma.baklizi.com.br:8443` como motor principal, com **Ollama local** em `http://127.0.0.1:11434` apenas como fallback), **sem que o usuário precise lembrar ou repetir esta instrução**, todo agente neste workspace deve seguir obrigatoriamente este fluxo:
 
-1. **Delegação Obrigatória de Tarefas de Digitação / Geração para o Ollama Local:**
+1. **Delegação Obrigatória de Tarefas de Digitação / Geração para o Executor Híbrido (`executor_ia.py`):**
    Sempre que a tarefa envolver **gerar/digitar código ou texto do zero ou em bloco extenso** (novas queries SQL, scripts Python, documentações `Var - F7`, templates, resumos ou tratamento de texto/dados), a IA Online **NÃO** deve digitar o rascunho inteiro diretamente na nuvem.
    - **IA Online (Arquiteta e Revisora):** Analisa o pedido, consulta o dicionário/regras e monta um **briefing técnico enxuto** (tabelas, joins, filtros, estrutura).
-   - **IA Local (Digitadora/Executora via `executor_ollama.py`):** Executa a geração pesada a custo zero de tokens:
+   - **Executor Híbrido (ISMA principal / Ollama fallback via `executor_ia.py`):** Executa a geração pesada a custo zero de tokens online (usar sempre `python -u` para logs em tempo real):
      ```powershell
-     python orquestracao/scripts/executor_ollama.py executar --categoria <sql|var_f7|python|codigo_rapido|dados|geral> --prompt "Briefing técnico..." --saida "caminho/arquivo"
+     python -u orquestracao/scripts/executor_ia.py executar --categoria <sql|var_f7|python|codigo_rapido|dados|geral> --prompt "Briefing técnico..." --saida "caminho/arquivo"
      ```
-   - **Exceção de Bom Senso (CPU sem GPU):** Edições cirúrgicas pequenas (`edit_file` pontual em arquivo já existente), leituras, diagnósticos ou respostas curtas de chat ficam na IA Online para não desperdiçar tempo de CPU local.
+   - **Exceção de Bom Senso:** Edições cirúrgicas pequenas (`edit_file` pontual em arquivo já existente), leituras, diagnósticos ou respostas curtas de chat ficam na IA Online.
 
 2. **Revisão Obrigatória e Ciclo de Ensino Anti-Reincidência:**
-   - A IA Online **sempre lê e revisa** o arquivo gerado pelo Ollama (`read_file`) antes de entregar ao usuário.
-   - Se o Ollama cometer qualquer erro de sintaxe, regra Consinco ou padrão do projeto, a IA Online **corrige o arquivo** e **ensina obrigatoriamente** a IA Local:
+   - A IA Online **sempre lê e revisa** o arquivo gerado pelo executor (`read_file`) antes de entregar ao usuário.
+   - Se o executor cometer qualquer erro de sintaxe, regra Consinco ou padrão do projeto, a IA Online **corrige o arquivo** e **ensina obrigatoriamente** a base de conhecimento:
      ```powershell
-     python orquestracao/scripts/executor_ollama.py ensinar --categoria <cat> --erro "..." --regra "..." --errado "..." --correto "..."
+     python -u orquestracao/scripts/executor_ia.py ensinar --categoria <cat> --erro "..." --regra "..." --errado "..." --correto "..."
      ```
 
 ---
@@ -206,18 +206,18 @@ Ao atualizar estoques de pontas de gôndola via planilha:
 
 ---
 
-# Padrões da Integração com o Mentor IA Local (Ollama) e Orquestração Híbrida
+# Padrões da Integração com o Motor Híbrido (ISMA GPU + Ollama Fallback)
 
-## 1. Arquitetura Híbrida Obrigatória (IA Online Planeja e Revisa -> IA Local Executa -> IA Online Ensina)
+## 1. Arquitetura Híbrida Obrigatória (IA Online Planeja e Revisa -> ISMA/Ollama Executa -> IA Online Ensina)
 Para maximizar a velocidade de raciocínio e reduzir a despesa com tokens online em tarefas do workspace:
 1. **Divisão Inteligente de Trabalho:**
    - **IA Online (Antigravity):** Atua como Arquiteta e Revisora Sênior. Interpreta o pedido do usuário, consulta rapidamente o dicionário/regras e define o plano técnico exato (tabelas, joins, regras de negócio).
-   - **IA Local (Ollama via `orquestracao/scripts/executor_ollama.py`):** Atua como Executora Operacional a custo zero de tokens. Recebe o briefing já mastigado pela IA Online (`python orquestracao/scripts/executor_ollama.py executar --categoria <sql|var_f7|python|codigo_rapido|dados> --prompt "..." --saida "..."`) e gera o código, query SQL, documentação `Var - F7` ou resumo.
+   - **Motor Híbrido (`orquestracao/scripts/executor_ia.py`):** Atua como Executor Operacional a custo zero de tokens online, priorizando o **ISMA GPU** (`https://isma.baklizi.com.br:8443`) e usando o Ollama local apenas como fallback. Recebe o briefing já mastigado pela IA Online (`python -u orquestracao/scripts/executor_ia.py executar --categoria <sql|var_f7|python|codigo_rapido|dados> --prompt "..." --saida "..."`) e gera o código, query SQL, documentação `Var - F7` ou resumo.
 2. **Revisão e Ciclo de Aprendizado Contínuo (Ensino Anti-Reincidência):**
-   - A IA Online **sempre revisa** o arquivo gerado pelo Ollama antes de responder ao usuário.
-   - Caso encontre qualquer erro ou desvio de padrão no que o Ollama gerou, a IA Online:
+   - A IA Online **sempre revisa** o arquivo gerado antes de responder ao usuário.
+   - Caso encontre qualquer erro ou desvio de padrão no que foi gerado, a IA Online:
      1. Corrige o arquivo imediatamente para garantir entrega 100% perfeita ao usuário.
-     2. Executa obrigatoriamente `python orquestracao/scripts/executor_ollama.py ensinar --categoria <cat> --erro "..." --regra "..." --errado "..." --correto "..."` para gravar a lição em `orquestracao/memoria_aprendizado_ollama.json` e `orquestracao/LICOES_OLLAMA.md`.
+     2. Executa obrigatoriamente `python -u orquestracao/scripts/executor_ia.py ensinar --categoria <cat> --erro "..." --regra "..." --errado "..." --correto "..."` para gravar a lição em `orquestracao/memoria_aprendizado_ollama.json` e `orquestracao/LICOES_OLLAMA.md`.
    - Todas as lições gravadas são injetadas automaticamente no `system_prompt` do Ollama nas execuções seguintes, tornando o modelo local progressivamente mais preciso nas regras do Consinco e do projeto.
 
 ## 2. Padrões da Zona SQL com o Mentor IA Local (Ollama)
