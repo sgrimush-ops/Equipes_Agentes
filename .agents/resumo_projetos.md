@@ -50,11 +50,11 @@ Este documento serve como referência rápida para o sistema de agentes sobre os
 
 ## 8. import_querys (Pipeline de Dados e Sincronização)
 * **Propósito:** Núcleo de ingestão e sincronização de dados mestres (EAN, DUN, Estoque, Venda) com Google Sheets e AppSheet.
-* **Principais Arquivos:** `barras.py`, `sync_google_sheet.py`, `sync_appsheet.py`, `sync_projetobak.py`.
+* **Principais Arquivos:** `barras.py`, `sync_google_sheet.py`, `sync_appsheet.py`, `1-data_query.py`.
 * **Funcionamento:** 
   - **barras.py:** Lê `ean_dun.txt` (4 colunas), saneia EAN/DUN para inteiro puro, filtra produtos ativos e salva em `ean_dun.parquet`.
   - **sync_google_sheet.py:** Envia dados filtrados para Google Sheets, forçando EAN/DUN como **Texto** (preserva zeros à esquerda).
-  - **sync_projetobak.py:** Automatiza o push de `query.parquet` para o repositório remoto ProjetoBak.
+  - **1-data_query.py:** Prepara e envia os arquivos `.parquet` para o servidor remoto.
 * **Regra Crítica:** Dataset deve ser filtrado para produtos ativos (Estoque > 0 ou Venda Recente) antes do upload para evitar erro `exceeds grid limits`.
 
 ## 9. integracao_google
@@ -81,15 +81,7 @@ Este documento serve como referência rápida para o sistema de agentes sobre os
 * **Filtro Multi-Lojas e Formatação:** Entrada de lojas suporta múltiplos formatos e zeros à esquerda (ex: `01, 02, 03`). A extração utiliza Regex numérico e deduplicação de inteiros, com filtragem via `.isin()`.
 * **Opção de Relatório Recomendada:** O padrão operacional foca em `[1] APENAS sugestões para AUMENTAR`, prevenindo rupturas imediatas de gôndola.
 
-## 15. ProjetoBak_Sincronizador
-* **Propósito:** Plataforma web Streamlit multi-perfil para gestão de pedidos de mix por fornecedores/representantes, pedidos internos de consumo/CD para filiais, campanhas de exposição e aprovação centralizada de compras/supply.
-* **Principais Arquivos:** `app.py`, `main.py`, `page/area_fornecedor.py`, `page/pedido_consumo.py`, `page/lista_consumo.py`, `page/pedido_cd.py`, `page/aprovacao_pedidos.py`, `utils/fornecedores_loader.py`.
-* **Destaques de Arquitetura:**
-  - **Catálogo Analítico (`query.parquet`):** Filtragem estrita por `CODIGO_EMPRESA` antes de deduplicar, garantindo que produtos inativos para a filial não sejam exibidos com estoque 0.
-  - **Tabela `consumo` & "Lista Consumo":** Gestão de materiais de consumo com validação rígida de código único, exportações formatadas em Excel (`.xlsx`) e PDF (`.pdf` via ReportLab com repetição de cabeçalho) e sincronização atômica contínua.
-  - **Módulo de Campanhas de Exposição:** Workflow ponta a ponta Compras -> Supply -> Loja física com cubagem por bandeja e confronto de ruptura com CD15.
-
-## 16. Apoio (Painel Unificado de Apoio Operacional)
+## 15. Apoio (Painel Unificado de Apoio Operacional)
 * **Propósito:** Hub gráfico desktop (Tkinter moderno com identidade visual do GAM) para orquestração da cadeia de suprimentos e execução simplificada de pipelines.
 * **Principais Arquivos:** `app_apoio.py`, `iniciar_apoio.bat`, `README.md`.
 * **Funcionalidades Principais:**

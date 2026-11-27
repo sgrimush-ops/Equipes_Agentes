@@ -102,22 +102,11 @@ Este módulo possui regras estruturais fixas para garantir a integridade das mé
 - **Expurgo Dinâmico Multi-Termos (LT2):** Trate filtros de exclusão multi-palavras com `REGEXP_LIKE` + `TRANSLATE` (remoção de acentos) + `REPLACE` (remoção de espaços) e sentinela `0` / `'NENHUM'`.
 - **Listas LSx no Var - F7 (Prevenção Delphi):** Cadastre opções como constantes separadas por ponto-e-vírgula (`TODOS;ALINHADO;DIVERGENCIA...`) ou query com `CAST(COLUMN_VALUE AS VARCHAR2(50))` explícito para evitar truncamento em 3 caracteres.
 
-## 11. Padrões de Interface e Campanhas (App_Bak)
-
-- **Pesquisa Universal Inteligente:** Todo modal ou barra de pesquisa (inclusive `#modalAddProdutoCampanha`) deve suportar:
-    - Código numérico direto.
-    - Coringa `%` ou `*` (regex `.*`).
-    - Múltiplos termos separados por espaço (AND).
-    - Normalização NFD (sem acentos e case-insensitive).
-- **Box de Exposição Compartilhada:** Permitir seleção e empilhamento de múltiplos SKUs para configuração unificada da matriz de 14 lojas em campanhas promocionais, gravando em lote via backend.
-- **Zero Scroll Duplo:** Travar containers externos com `overflow: hidden` e permitir rolagem exclusivamente no corpo das tabelas (`overflow-y: auto`) com cabeçalho `position: sticky`.
-- **Dropdowns Controlados em Solicitações:** Restringir campos de Filial e Cargo a `<select>` para garantir integridade de dados.
-
-## 12. Segurança Operacional e Inviolabilidade de Ordens Restritivas
+## 11. Segurança Operacional e Inviolabilidade de Ordens Restritivas
 - **Inviolabilidade de Ordens Negativas ("NÃO FAÇA"):** Se o usuário determinar que algo NÃO deve ser feito, NÃO deve ser enviado ou NÃO deve ser modificado, essa ordem tem prioridade absoluta sobre qualquer nível de autonomia. O agente está terminantemente proibido de transgredir restrições negativas.
-- **Proibição de Deploys Remotos de Software:** O APP_Bak reside e é mantido diretamente no servidor de produção (`192.168.50.211`). Desta máquina local, NUNCA disparar scripts de deploy de código (`PUBLICAR_NO_SERVIDOR.py`, empacotamento ZIP, chamadas ao endpoint `/api/admin/deploy`). A única comunicação autorizada para o servidor do aplicativo a partir desta máquina é o envio estrito de dados brutos (`query.parquet`) via `/api/admin/upload-query`.
+- **Contato com Servidor Remoto:** Esta máquina local atua apenas na extração e envio de arquivos `.parquet` (conforme configurado em `Aplicativos/import_querys/1-data_query.py`). Não desenvolvemos nem enviamos código de aplicação para servidor remoto a partir deste workspace.
 
-## 13. Orquestração Híbrida Obrigatória (IA Online + Motor Híbrido ISMA/Ollama com Ciclo de Aprendizado)
+## 12. Orquestração Híbrida Obrigatória (IA Online + Motor Híbrido ISMA/Ollama com Ciclo de Aprendizado)
 - **Planejamento Online e Execução Híbrida (Economia de Tokens):** A IA Online (Antigravity) atua como Arquiteta e Revisora Sênior: define rapidamente a lógica/tabelas/regras e delega o trabalho braçal de geração (queries SQL, documentações `Var - F7`, scripts Python, resumos) para o executor híbrido (**ISMA GPU** como motor principal, **Ollama local** em `http://127.0.0.1:11434` apenas como fallback) via `python -u orquestracao/scripts/executor_ia.py executar --categoria <sql|var_f7|python|codigo_rapido|dados> --prompt "..." --saida "..."`.
 - **Revisão e Ensino Anti-Reincidência:** A IA Online revisa todo arquivo gerado pelo executor. Sempre que identificar e corrigir qualquer erro no material gerado, é obrigatório executar `python -u orquestracao/scripts/executor_ia.py ensinar --categoria <cat> --erro "..." --regra "..." --errado "..." --correto "..."` para gravar a regra permanentemente em `orquestracao/memoria_aprendizado_ollama.json` e `orquestracao/LICOES_OLLAMA.md`, garantindo que o erro nunca se repita.
 
