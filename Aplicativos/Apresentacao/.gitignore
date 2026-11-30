@@ -1,0 +1,10 @@
+# Backups e dados locais gerados pelo servidor da pendrive
+gestao_dados.json
+gestao_dados.md
+
+# Temporarios do sistema e editores
+*.tmp
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluxograma Interativo - Gestão de Inteligência Comercial</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b1120;
+    --panel: #0f172a;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #b6c5d8;
+    --blue: #38bdf8;
+    --green: #34d399;
+    --purple: #a78bfa;
+    --amber: #fbbf24;
+    --header-height: 72px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  button, input, textarea, select { font: inherit; }
+  button, .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: .45rem .75rem;
+    border: 1px solid var(--border);
+    border-radius: .55rem;
+    background: var(--card);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--blue); }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+  a { color: var(--blue); text-underline-offset: .2em; }
+  .app-header {
+    position: fixed;
+    z-index: 5;
+    inset: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding: .65rem clamp(.8rem, 2vw, 1.5rem);
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .app-header h1 { margin: 0; font-size: clamp(1rem, 2vw, 1.35rem); line-height: 1.25; }
+  .header-actions, .toolbar, .tabs, .doc-actions, .legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+  }
+  .status {
+    padding: .3rem .65rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--green);
+    font-size: .8rem;
+  }
+  .status[data-error="true"] { color: var(--amber); }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+    height: calc(100dvh - var(--header-height));
+    margin-top: var(--header-height);
+  }
+  .workspace[data-collapsed="true"] { grid-template-columns: minmax(0, 1fr); }
+  .diagram-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: clamp(.7rem, 1.5vw, 1.15rem);
+    gap: .65rem;
+  }
+  .diagram-panel h2, .details-panel > h2 { margin: 0; font-size: 1.1rem; }
+  .zoom-value { min-width: 4.2ch; text-align: center; font-variant-numeric: tabular-nums; }
+  .map {
+    display: block;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    border: 1px solid var(--border);
+    border-radius: .8rem;
+    background: radial-gradient(circle, #263349 1px, transparent 1px) 0 0 / 20px 20px, var(--bg);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .map.dragging, .map.dragging .node { cursor: grabbing; }
+  .edge { fill: none; stroke-width: 2.5; pointer-events: none; }
+  .node { cursor: pointer; }
+  .node rect { fill: var(--card); stroke-width: 2; }
+  .node.future rect { stroke-dasharray: 8 5; }
+  .node text { fill: var(--text); pointer-events: none; }
+  .node .subtitle { fill: var(--muted); }
+  .node:hover rect { fill: #26364c; }
+  .node[aria-pressed="true"] rect, .node:focus-visible rect {
+    fill: #21374e;
+    stroke: var(--blue);
+    stroke-width: 3.5;
+  }
+  .node .more-badge { fill: var(--blue); font-size: 10.5px; font-weight: 600; opacity: .88; }
+  #map-overlay { pointer-events: none; }
+  .expanded-card rect {
+    fill: #132033;
+    stroke-width: 2.5;
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .65));
+  }
+  .expanded-card text { fill: var(--text); }
+  .expanded-card .exp-meta { fill: var(--muted); font-size: 12px; }
+  .expanded-card .exp-line { fill: #e2e8f0; font-size: 12.5px; }
+  .hint, .legend { margin: 0; color: var(--muted); font-size: .83rem; }
+  .legend { gap: .4rem 1rem; }
+  .swatch {
+    display: inline-block;
+    width: .85rem;
+    height: .7rem;
+    margin-right: .25rem;
+    border: 2px solid var(--green);
+    border-radius: .2rem;
+  }
+  .swatch.future { border: 2px dashed var(--purple); }
+  .details-panel {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: clamp(.85rem, 2vw, 1.4rem);
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+    overflow-wrap: anywhere;
+  }
+  .doc-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    justify-content: space-between;
+    margin: .8rem 0;
+  }
+  .tabs [aria-selected="true"], .primary {
+    border-color: var(--blue);
+    background: #12304a;
+    color: #e0f2fe;
+  }
+  .selection, .quick-form {
+    margin: .85rem 0;
+    padding: .85rem;
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    background: var(--card);
+  }
+  .selection { border-left: 3px solid var(--blue); }
+  .selection h3, .quick-form h3 { margin: 0 0 .35rem; font-size: 1rem; }
+  .selection p { margin: .25rem 0; }
+  .selection a { display: inline-block; margin-top: .35rem; }
+  .quick-form { display: grid; gap: .6rem; }
+  .quick-form label, .editor-label { display: block; font-size: .9rem; font-weight: 600; }
+  input, textarea, select {
+    display: block;
+    width: 100%;
+    margin-top: .25rem;
+    padding: .55rem .65rem;
+    border: 1px solid #53647c;
+    border-radius: .4rem;
+    background: var(--bg);
+    color: var(--text);
+  }
+  textarea { resize: vertical; }
+  .quick-form button { justify-self: start; }
+  .feedback { margin: 0; color: var(--muted); font-size: .85rem; }
+  .feedback:empty { display: none; }
+  #editor {
+    min-height: 22rem;
+    height: 50vh;
+    font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  .document h1, .document h2, .document h3 { line-height: 1.3; }
+  .document h1 { font-size: 1.35rem; }
+  .document h2 { margin-top: 1.4rem; padding-bottom: .3rem; border-bottom: 1px solid var(--border); font-size: 1.12rem; }
+  .document h3 { font-size: 1rem; color: #dbeafe; }
+  .document :is(h1, h2, h3) { scroll-margin-top: calc(var(--header-height) + .75rem); }
+  .document p, .document ul, .document ol { margin: .55rem 0; }
+  .document blockquote {
+    margin: .7rem 0;
+    padding: .45rem .75rem;
+    border-left: 3px solid var(--purple);
+    background: var(--card);
+    white-space: pre-line;
+  }
+  .table-wrap { overflow-x: auto; margin: .75rem 0; }
+  .document table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .document th, .document td { border: 1px solid var(--border); padding: .45rem .55rem; text-align: left; }
+  .document th { background: var(--card); }
+  @media (max-width: 800px) {
+    .workspace, .workspace[data-collapsed="true"] { grid-template-columns: minmax(0, 1fr); height: auto; }
+    .diagram-panel { min-height: clamp(420px, 62dvh, 630px); }
+    .workspace[data-collapsed="true"] .diagram-panel { min-height: calc(100dvh - var(--header-height)); }
+    .map { min-height: 300px; }
+    .details-panel { overflow: visible; border-left: 0; border-top: 1px solid var(--border); }
+    .selection { scroll-margin-top: calc(var(--header-height) + .65rem); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .node rect { transition: fill .12s, stroke .12s; }
+  }
+</style>
+</head>
+<body>
+<header class="app-header" id="app-header">
+  <h1>Fluxograma Interativo - Gestão de Inteligência Comercial</h1>
+  <div class="header-actions">
+    <span class="status" id="storage-status" role="status">Verificando armazenamento local…</span>
+    <button type="button" id="toggle-details" aria-controls="details" aria-expanded="true">Ocultar Detalhes</button>
+  </div>
+</header>
+
+<main class="workspace" id="workspace">
+  <section class="diagram-panel" aria-labelledby="diagram-heading">
+    <h2 id="diagram-heading">Fluxograma da gestão</h2>
+    <div class="toolbar" role="group" aria-label="Controles do fluxograma">
+      <button type="button" id="zoom-out" aria-label="Diminuir zoom">Zoom −</button>
+      <button type="button" id="zoom-in" aria-label="Aumentar zoom">Zoom +</button>
+      <button type="button" id="reset-view">Reset</button>
+      <output class="zoom-value" id="zoom-value" aria-label="Nível de zoom">100%</output>
+      <button type="button" id="center-view">Centralizar</button>
+    </div>
+    <svg id="map" class="map" xmlns="http://www.w3.org/2000/svg"
+         role="group" tabindex="0" aria-labelledby="map-title" aria-describedby="map-hint">
+      <title id="map-title">Estrutura da Gestão de Inteligência Comercial</title>
+      <defs id="map-defs"></defs>
+      <g id="map-world">
+        <g id="map-edges" aria-hidden="true"></g>
+        <g id="map-nodes"></g>
+        <g id="map-overlay" aria-hidden="true"></g>
+      </g>
+    </svg>
+    <p class="hint" id="map-hint">Arraste para mover, use a roda do mouse para dar zoom e selecione um nó para ver seus detalhes. Pelo teclado, use Tab e Enter ou Espaço para selecionar.</p>
+    <p class="legend">
+      <span><i class="swatch" aria-hidden="true"></i>Operação atual</span>
+      <span><i class="swatch future" aria-hidden="true"></i>Futuras atribuições</span>
+    </p>
+  </section>
+
+  <aside class="details-panel" id="details" aria-labelledby="details-heading">
+    <h2 id="details-heading">Manutenção Local e Detalhes da Gestão</h2>
+    <div class="doc-controls">
+      <div class="tabs" role="tablist" aria-label="Modo do documento">
+        <button type="button" id="tab-view" role="tab" aria-selected="true" aria-controls="panel-view">Visualizar</button>
+        <button type="button" id="tab-edit" role="tab" aria-selected="false" aria-controls="panel-edit" tabindex="-1">Editar</button>
+      </div>
+      <div class="doc-actions">
+        <button type="button" id="save-pendrive" class="primary">Salvar na Pendrive</button>
+      </div>
+    </div>
+
+    <section id="panel-view" role="tabpanel" aria-labelledby="tab-view">
+      <p class="feedback" id="view-feedback" role="status"></p>
+      <article class="document" id="document" aria-label="Documento de gestão"></article>
+    </section>
+
+    <section id="panel-edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
+      <label class="editor-label" for="editor">Documento completo em Markdown</label>
+      <p class="hint" id="editor-hint">As alterações são salvas automaticamente e refletem no fluxograma. Use “Salvar na Pendrive” para gravar a versão atualizada.</p>
+      <textarea id="editor" aria-describedby="editor-hint" spellcheck="false"></textarea>
+      <p class="feedback" id="edit-feedback" role="status"></p>
+    </section>
+  </aside>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const colors = { blue: '#38bdf8', green: '#34d399', purple: '#a78bfa', amber: '#fbbf24' };
+  let nodes = [];
+  let edges = [];
+  let diagramBounds = { w: 1024, h: 560 };
+  let pinnedNodeId = null;
+
+  const STORAGE_KEY = 'gic_fluxograma_doc_v1';
+  const EDITS_KEY = 'gic_fluxograma_edits_v1';
+
+  /* __DEFAULT_MD_START__ */
+  const DEFAULT_MD = "# Gestão de Inteligência Comercial\n\n## Visão Geral\nEstrutura organizacional e plano de governança da área de **Inteligência Comercial**, integrando a operação vigente de **Supply Chain** com o roadmap de novas atribuições gerenciais.\n\n- **Gerente Responsável:** Alessandro Mendes\n- **Escopo Atual:** Compras Direto-Loja e Abastecimento CD → Lojas\n- **Escopo Futuro:** Contagens com Prevenção de Perdas, Portal de Cadastros, Planogramas e Treinamentos\n\n## Supply Chain\n\n### Rafael — Direto-Loja\n- **Responsabilidade:** Gestão de compras **Direto-Loja**.\n- **Foco:** Negociação, emissão de pedidos diretos às filiais, acompanhamento de entregas e níveis de ruptura em loja.\n\n### Diovana — Abastecimento CD → Lojas\n- **Responsabilidade:** Gestão de abastecimento das lojas com mercadorias compradas para o **Centro de Distribuição (CD)**.\n- **Foco:** Distribuição equilibrada entre filiais, controle de cobertura do CD e giro de estoque nas lojas.\n- Ofertas: distribuição programada para execução de separação e envio de mercadorias;\n\n\n## Detalhes da Gestão\n\u003e Utilize o formulário acima (ou a aba **Editar**) para discriminar processos, metas, indicadores, acordos operacionais e observações da gestão.\n\n| Frente / Processo | Responsável | Detalhamento / Observações |\n| :--- | :--- | :--- |\n| Direção Geral da Área | Alessandro Mendes | Alinhamento comercial, governança de indicadores e expansão de processos. |\n| Compras Direto-Loja | Rafael | Gestão de pedidos e reposição direta nas filiais. |\n| Abastecimento CD → Lojas | Diovana | Planejamento de distribuição e transferência do CD para as lojas. |\n\n## Futuras Atribuições do Gerente\nExpansão prevista para a atuação de **Alessandro Mendes**:\n\n1. **Estoquistas de Lojas \u0026 Prevenção de Perdas:** Cooperação direta com setor ede Prevenção de Perdas, treinamentos para estoquistas das lojas, apoiando a elaboração do calendário de contagens.\n2. **Portal de Cadastros \u0026 Itens Ativos:** Coordenação de novos cadastros via portal e manutenção contínua do saneamento de itens ativos. Monitoramento e exposição dos dados metricos, como total de intes ativos, total inativos, valor financeiro que representa, se foi liberado com verba de introdução ou contrapartidas para o fornecedor;\n3. **Planogramas das Lojas:** Implantação sistêmica de futuros planogramas nas filiais.\n4. **Treinamentos \u0026 Manuais:** Estruturação e instrução de treinamentos, além da elaboração e documentação de manuais operacionais.\n";
+  /* __DEFAULT_MD_END__ */
+
+  let serverMode = false;
+  let saveTimer = null;
+  let currentDoc = DEFAULT_MD;
+  let editCount = 0;
+  let selectedId = 'gestao';
+  let scale = 1;
+  let tx = 20;
+  let ty = 20;
+  let dragging = false;
+  let dragMoved = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  function loadStorage() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      const savedEdits = Number(localStorage.getItem(EDITS_KEY) || '0');
+      if (saved && saved.trim()) currentDoc = saved;
+      editCount = Number.isFinite(savedEdits) ? savedEdits : 0;
+      updateStorageStatus(false);
+    } catch {
+      updateStorageStatus(true);
+    }
+  }
+
+  function saveStorage(docText, incrementEdit = true) {
+    currentDoc = docText;
+    if (incrementEdit) editCount += 1;
+    try {
+      localStorage.setItem(STORAGE_KEY, currentDoc);
+      localStorage.setItem(EDITS_KEY, String(editCount));
+      updateStorageStatus(false);
+    } catch {
+      updateStorageStatus(true);
+    }
+    if (serverMode) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => saveToPendrive(false), 500);
+    }
+  }
+
+  function updateStorageStatus(hasError, customText = '') {
+    const el = $('storage-status');
+    el.dataset.error = hasError ? 'true' : 'false';
+    if (hasError) {
+      el.textContent = customText || 'Armazenamento local indisponível';
+      return;
+    }
+    if (customText) {
+      el.textContent = customText;
+      return;
+    }
+    if (serverMode) {
+      el.textContent = editCount > 0
+        ? `Pendrive conectada (${editCount} ${editCount === 1 ? 'edição' : 'edições'})`
+        : 'Pendrive conectada (salvamento automático)';
+      return;
+    }
+    el.textContent = editCount > 0
+      ? `Salvo localmente (${editCount} ${editCount === 1 ? 'edição' : 'edições'})`
+      : 'Salvo localmente';
+  }
+
+  async function detectServer() {
+    if (location.protocol === 'file:') return;
+    try {
+      const res = await fetch('/status', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok && data.mode === 'pendrive-server') {
+        serverMode = true;
+        currentDoc = DEFAULT_MD;
+        localStorage.setItem(STORAGE_KEY, currentDoc);
+        refreshViews();
+        centerDiagram();
+        updateStorageStatus(false);
+      }
+    } catch {
+      serverMode = false;
+    }
+  }
+
+  function buildUpdatedHtmlText() {
+    const docHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const markerRe = /\/\*\s*__DEFAULT_MD_START__\s*\*\/[\s\S]*?\/\*\s*__DEFAULT_MD_END__\s*\*\//;
+    const replacement = `/* __DEFAULT_MD_START__ */
+  const DEFAULT_MD = "# Gestão de Inteligência Comercial\n\n## Visão Geral\nEstrutura organizacional e plano de governança da área de **Inteligência Comercial**, integrando a operação vigente de **Supply Chain** com o roadmap de novas atribuições gerenciais.\n\n- **Gerente Responsável:** Alessandro Mendes\n- **Escopo Atual:** Compras Direto-Loja e Abastecimento CD → Lojas\n- **Escopo Futuro:** Contagens com Prevenção de Perdas, Portal de Cadastros, Planogramas e Treinamentos\n\n## Supply Chain\n\n### Rafael — Direto-Loja\n- **Responsabilidade:** Gestão de compras **Direto-Loja**.\n- **Foco:** Negociação, emissão de pedidos diretos às filiais, acompanhamento de entregas e níveis de ruptura em loja.\n\n### Diovana — Abastecimento CD → Lojas\n- **Responsabilidade:** Gestão de abastecimento das lojas com mercadorias compradas para o **Centro de Distribuição (CD)**.\n- **Foco:** Distribuição equilibrada entre filiais, controle de cobertura do CD e giro de estoque nas lojas.\n- Ofertas: distribuição programada para execução de separação e envio de mercadorias;\n\n\n## Detalhes da Gestão\n\u003e Utilize o formulário acima (ou a aba **Editar**) para discriminar processos, metas, indicadores, acordos operacionais e observações da gestão.\n\n| Frente / Processo | Responsável | Detalhamento / Observações |\n| :--- | :--- | :--- |\n| Direção Geral da Área | Alessandro Mendes | Alinhamento comercial, governança de indicadores e expansão de processos. |\n| Compras Direto-Loja | Rafael | Gestão de pedidos e reposição direta nas filiais. |\n| Abastecimento CD → Lojas | Diovana | Planejamento de distribuição e transferência do CD para as lojas. |\n\n## Futuras Atribuições do Gerente\nExpansão prevista para a atuação de **Alessandro Mendes**:\n\n1. **Estoquistas de Lojas \u0026 Prevenção de Perdas:** Cooperação direta com setor ede Prevenção de Perdas, treinamentos para estoquistas das lojas, apoiando a elaboração do calendário de contagens.\n2. **Portal de Cadastros \u0026 Itens Ativos:** Coordenação de novos cadastros via portal e manutenção contínua do saneamento de itens ativos. Monitoramento e exposição dos dados metricos, como total de intes ativos, total inativos, valor financeiro que representa, se foi liberado com verba de introdução ou contrapartidas para o fornecedor;\n3. **Planogramas das Lojas:** Implantação sistêmica de futuros planogramas nas filiais.\n4. **Treinamentos \u0026 Manuais:** Estruturação e instrução de treinamentos, além da elaboração e documentação de manuais operacionais.\n";
+  /* __DEFAULT_MD_END__ */`;
+    return docHtml.replace(markerRe, replacement);
+  }
+
+  async function saveToPendrive(manual = false) {
+    if (serverMode) {
+      try {
+        updateStorageStatus(false, 'Salvando na pendrive…');
+        const res = await fetch('/salvar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc: currentDoc, editCount })
+        });
+        if (!res.ok) throw new Error('Falha HTTP ' + res.status);
+        const data = await res.json();
+        const hora = (data.savedAt || '').split(' ')[1] || new Date().toLocaleTimeString('pt-BR');
+        updateStorageStatus(false, `Salvo na pendrive (${hora})`);
+        if (manual) {
+          $('view-feedback').textContent = `Arquivos atualizados na pendrive (.html, .json e .md) às ${hora}.`;
+          $('edit-feedback').textContent = `Arquivos atualizados na pendrive (.html, .json e .md) às ${hora}.`;
+        }
+      } catch (err) {
+        updateStorageStatus(true, 'Erro ao salvar na pendrive');
+        if (manual) alert('Não foi possível salvar na pendrive. Verifique se a janela do Iniciar_Gestao.bat continua aberta.');
+      }
+      return;
+    }
+
+    if (manual) {
+      const htmlText = buildUpdatedHtmlText();
+      const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'gestao_inteligencia_comercial.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      $('view-feedback').textContent = 'HTML atualizado baixado com suas alterações embutidas. Substitua o arquivo na pendrive.';
+      $('edit-feedback').textContent = 'HTML atualizado baixado com suas alterações embutidas. Substitua o arquivo na pendrive.';
+    }
+  }
+
+  function slugify(text) {
+    return text.toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function formatInline(text) {
+    return escapeHtml(text)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  }
+
+  function renderMarkdown(md) {
+    const lines = md.replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) { i++; continue; }
+
+      const heading = line.match(/^(#{1,3})\s+(.+)$/);
+      if (heading) {
+        const level = heading[1].length;
+        const text = heading[2].trim();
+        out.push(`<h${level} id="${slugify(text)}">${formatInline(text)}</h${level}>`);
+        i++;
+        continue;
+      }
+
+      if (line.startsWith('>')) {
+        const quoteLines = [];
+        while (i < lines.length && lines[i].startsWith('>')) {
+          quoteLines.push(lines[i].replace(/^>\s?/, ''));
+          i++;
+        }
+        out.push(`<blockquote>${formatInline(quoteLines.join('\n'))}</blockquote>`);
+        continue;
+      }
+
+      if (line.trim().startsWith('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|/.test(lines[i + 1])) {
+        const parseRow = r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+        const headers = parseRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim().startsWith('|')) {
+          rows.push(parseRow(lines[i]));
+          i++;
+        }
+        const thead = `<thead><tr>${headers.map(h => `<th>${formatInline(h)}</th>`).join('')}</tr></thead>`;
+        const tbody = `<tbody>${rows.map(r => `<tr>${headers.map((_, idx) => `<td>${formatInline(r[idx] || '')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+        out.push(`<div class="table-wrap"><table>${thead}${tbody}</table></div>`);
+        continue;
+      }
+
+      if (/^\s*[-*]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+          items.push(`<li>${formatInline(lines[i].replace(/^\s*[-*]\s+/, ''))}</li>`);
+          i++;
+        }
+        out.push(`<ul>${items.join('')}</ul>`);
+        continue;
+      }
+
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          items.push(`<li>${formatInline(lines[i].replace(/^\s*\d+\.\s+/, ''))}</li>`);
+          i++;
+        }
+        out.push(`<ol>${items.join('')}</ol>`);
+        continue;
+      }
+
+      const para = [];
+      while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|>|\s*[-*]\s|\s*\d+\.\s|\|)/.test(lines[i])) {
+        para.push(lines[i].trim());
+        i++;
+      }
+      out.push(`<p>${formatInline(para.join(' '))}</p>`);
+    }
+    return out.join('\n');
+  }
+
+  function createSvg(tag, attrs = {}) {
+    const el = document.createElementNS(svgNS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    return el;
+  }
+
+  function wrapText(text, maxLen = 28, maxLines = 2) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const unlimited = !maxLines || maxLines <= 0;
+    const result = [];
+    let current = '';
+    for (const w of words) {
+      const candidate = current ? `${current} ${w}` : w;
+      if (candidate.length <= maxLen) {
+        current = candidate;
+      } else {
+        if (current) result.push(current);
+        current = w.length > maxLen && !unlimited ? `${w.slice(0, maxLen - 1)}…` : w;
+        if (!unlimited && result.length === maxLines - 1) break;
+      }
+    }
+    if (current && (unlimited || result.length < maxLines)) result.push(current);
+    if (!unlimited && result.length === maxLines && words.join(' ').length > result.join(' ').length) {
+      const last = result[maxLines - 1];
+      if (!last.endsWith('…')) result[maxLines - 1] = `${last.slice(0, Math.max(0, maxLen - 1))}…`;
+    }
+    return result;
+  }
+
+  function parseSection(md, headingTitle) {
+    const escaped = headingTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = md.match(new RegExp(`##\\s+${escaped}([\\s\\S]*?)(?=\\n##\\s+|$)`, 'i'));
+    return m ? m[1].trim() : '';
+  }
+
+  function cleanMdText(str) {
+    return String(str || '').replace(/\*\*/g, '').replace(/`/g, '').trim();
+  }
+
+  function parseSupplyChainItems(md) {
+    const body = parseSection(md, 'Supply Chain');
+    if (!body) return [];
+    const blocks = body.split(/\n(?=###\s+)/);
+    const items = [];
+    for (const block of blocks) {
+      const h = block.match(/^###\s+(.+)$/m);
+      if (!h) continue;
+      const fullHeading = cleanMdText(h[1]);
+      const parts = fullHeading.split(/\s*[—–-]\s*/);
+      const name = parts[0].trim();
+      const role = parts.slice(1).join(' — ').trim() || 'Operação Supply Chain';
+      const bullets = [];
+      const bulletRe = /^-\s+(.+)$/gm;
+      let bm;
+      while ((bm = bulletRe.exec(block)) !== null) {
+        bullets.push(cleanMdText(bm[1]));
+      }
+      const focusLine = bullets.find(b => /^Foco:/i.test(b));
+      const respLine = bullets.find(b => /^Responsabilidade:/i.test(b));
+      const shortDetail = (focusLine || respLine || bullets[0] || role).replace(/^(Foco|Responsabilidade):\s*/i, '');
+      items.push({
+        id: slugify(name) || `sc_${items.length}`,
+        section: slugify(fullHeading),
+        name,
+        role,
+        shortDetail,
+        bullets
+      });
+    }
+    return items;
+  }
+
+  function parseFutureItems(md) {
+    const body = parseSection(md, 'Futuras Atribuições do Gerente');
+    if (!body) return [];
+    const items = [];
+    const numRe = /^\s*(\d+)\.\s+\*\*([^*]+)\*\*:?\s*(.+)$/gm;
+    let m;
+    while ((m = numRe.exec(body)) !== null) {
+      const idx = m[1];
+      const title = cleanMdText(m[2]).replace(/:$/, '');
+      const desc = cleanMdText(m[3]);
+      items.push({ num: idx, title, desc });
+    }
+    if (!items.length) {
+      const blocks = body.split(/\n(?=###\s+)/);
+      blocks.forEach((b, i) => {
+        const h = b.match(/^###\s+(.+)$/m);
+        if (!h) return;
+        const desc = cleanMdText(b.replace(/^###\s+.+$/m, '').trim());
+        items.push({ num: String(i + 1), title: cleanMdText(h[1]), desc });
+      });
+    }
+    return items;
+  }
+
+  function parseDynamicRecords(md) {
+    const body = parseSection(md, 'Detalhes da Gestão');
+    if (!body) return [];
+    const records = [];
+    const blocks = body.split(/\n(?=###\s+)/);
+    for (const block of blocks) {
+      const heading = block.match(/^###\s+(.+)$/m);
+      if (!heading) continue;
+      const rawTitle = cleanMdText(heading[1]);
+      const ownerMatch = block.match(/-\s+\*\*Responsável\s*\/\s*Área:\*\*\s*(.+)/i);
+      const parentMatch = block.match(/-\s+\*\*Vínculo:\*\*[^\[]*\[([a-z0-9_]+)\]/i);
+      const detailsMatch = block.match(/-\s+\*\*Detalhes:\*\*\s*(.+)/i);
+      const extraBullets = [];
+      const bRe = /^-\s+(.+)$/gm;
+      let bm;
+      while ((bm = bRe.exec(block)) !== null) {
+        const line = cleanMdText(bm[1]);
+        if (!/^Vínculo:/i.test(line)) extraBullets.push(line);
+      }
+      records.push({
+        title: rawTitle,
+        owner: ownerMatch ? cleanMdText(ownerMatch[1]) : 'Gestão',
+        parent: parentMatch ? parentMatch[1].trim() : 'gestao',
+        details: detailsMatch ? cleanMdText(detailsMatch[1]) : '',
+        bullets: extraBullets
+      });
+    }
+    return records;
+  }
+
+  function syncDiagramFromDoc() {
+    nodes = [];
+    edges = [];
+
+    const visaoBody = parseSection(currentDoc, 'Visão Geral');
+    const gerenteMatch = visaoBody.match(/Gerente\s+Responsável:\**\s*(.+)/i);
+    const gerenteName = gerenteMatch ? cleanMdText(gerenteMatch[1]) : 'Alessandro Mendes';
+    const visaoBullets = [];
+    const vbRe = /^-\s+(.+)$/gm;
+    let vbm;
+    while ((vbm = vbRe.exec(visaoBody)) !== null) visaoBullets.push(cleanMdText(vbm[1]));
+
+    nodes.push({
+      id: 'gestao', x: 260, y: 24, w: 500, h: 86, color: 'blue', section: 'visao-geral',
+      title: 'Gestão de Inteligência Comercial',
+      lines: [`Gerente: ${gerenteName}`],
+      expandedLines: visaoBullets.length ? visaoBullets : [`Gerente Responsável: ${gerenteName}`],
+      summary: `Gerência de ${gerenteName}. ${visaoBullets.join(' | ')}`
+    });
+
+    const scItems = parseSupplyChainItems(currentDoc);
+    const scCols = Math.max(2, scItems.length);
+    const scColW = 226;
+    const scGap = 18;
+    const scStartX = 24;
+    const scTotalW = Math.max(420, scCols * scColW + (scCols - 1) * scGap);
+
+    nodes.push({
+      id: 'supply', x: scStartX + 20, y: 148, w: Math.min(460, scTotalW - 40), h: 80, color: 'green', section: 'supply-chain',
+      title: 'Supply Chain',
+      lines: [`Operação Atual (${scItems.length} ${scItems.length === 1 ? 'frente' : 'frentes'})`],
+      expandedLines: scItems.map(i => `${i.name} (${i.role}): ${i.shortDetail}`),
+      summary: 'Operação atual de Supply Chain alimentada diretamente pelo documento Markdown.'
+    });
+    edges.push({ from: 'gestao', to: 'supply', color: 'green' });
+
+    scItems.forEach((item, idx) => {
+      const nx = scStartX + idx * (scColW + scGap);
+      const personId = item.id;
+      const detId = `${item.id}_det`;
+
+      nodes.push({
+        id: personId, x: nx, y: 270, w: scColW, h: 92, color: 'green', section: item.section,
+        title: item.name,
+        lines: wrapText(item.role, 26, 2),
+        expandedLines: item.bullets.length ? item.bullets : [item.role],
+        summary: `${item.name} — ${item.role}. ${item.shortDetail}`
+      });
+      edges.push({ from: 'supply', to: personId, color: 'green' });
+
+      nodes.push({
+        id: detId, x: nx, y: 396, w: scColW, h: 92, color: 'green', section: item.section,
+        title: `Atividades: ${item.name}`,
+        lines: wrapText(item.shortDetail, 26, 2),
+        expandedLines: item.bullets.length ? item.bullets : [item.shortDetail],
+        summary: `Detalhamento de ${item.name}: ${item.bullets.join(' | ')}`
+      });
+      edges.push({ from: personId, to: detId, color: 'green' });
+    });
+
+    const futX = Math.max(540, scStartX + scTotalW + 44);
+    const futureItems = parseFutureItems(currentDoc);
+    nodes.push({
+      id: 'futuras', x: futX, y: 148, w: 444, h: 80, color: 'purple', future: true, section: 'futuras-atribuicoes-do-gerente',
+      title: 'Futuras Atribuições',
+      lines: [`Expansão do Gerente (${futureItems.length} itens)`],
+      expandedLines: futureItems.map(f => `${f.num}. ${f.title}: ${f.desc}`),
+      summary: 'Novas responsabilidades previstas para o gerente no documento.'
+    });
+    edges.push({ from: 'gestao', to: 'futuras', color: 'purple', dashed: true });
+
+    let maxFutY = 396 + 92;
+    futureItems.forEach((f, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const fx = futX + col * 230;
+      const fy = 270 + row * 126;
+      const fColor = row % 2 === 0 ? 'purple' : 'amber';
+      const fId = `f_${idx + 1}`;
+      maxFutY = Math.max(maxFutY, fy + 92);
+
+      nodes.push({
+        id: fId, x: fx, y: fy, w: 214, h: 92, color: fColor, future: true, section: 'futuras-atribuicoes-do-gerente',
+        title: wrapText(`${f.num}. ${f.title}`, 23, 1)[0] || f.title,
+        fullTitle: `${f.num}. ${f.title}`,
+        lines: wrapText(f.desc, 25, 2),
+        expandedLines: [f.desc],
+        summary: `${f.title}: ${f.desc}`
+      });
+      edges.push({ from: 'futuras', to: fId, color: fColor, dashed: true });
+    });
+
+    const records = parseDynamicRecords(currentDoc);
+    const parentSlots = {};
+    const baseBottomY = Math.max(528, maxFutY + 38);
+
+    records.forEach((rec, idx) => {
+      let fromId = rec.parent || 'gestao';
+      if (!nodes.some(n => n.id === fromId)) fromId = 'gestao';
+      if (nodes.some(n => n.id === `${fromId}_det`)) fromId = `${fromId}_det`;
+
+      const slot = (parentSlots[fromId] = (parentSlots[fromId] || 0) + 1) - 1;
+      const id = `dyn_${idx}`;
+      let color = 'blue';
+      let x = 24 + (slot % 4) * 246;
+      let y = baseBottomY + Math.floor(slot / 4) * 122;
+
+      const parentNode = nodes.find(n => n.id === fromId);
+      if (parentNode && fromId !== 'gestao') {
+        color = parentNode.color;
+        if (fromId === 'futuras') {
+          x = futX + (slot % 2) * 230;
+          y = baseBottomY + Math.floor(slot / 2) * 122;
+        } else if (fromId !== 'supply') {
+          x = parentNode.x + (slot % 2) * 240;
+          y = baseBottomY + Math.floor(slot / 2) * 122;
+        }
+      }
+
+      const shortTitle = rec.title.replace(/\s*\(\d{2}\/\d{2}\/\d{4}\)$/, '');
+      nodes.push({
+        id, x, y, w: 226, h: 92, color,
+        section: slugify(rec.title),
+        title: wrapText(shortTitle, 24, 1)[0] || shortTitle,
+        fullTitle: rec.title,
+        lines: [wrapText(rec.owner, 26, 1)[0] || '', wrapText(rec.details, 26, 1)[0] || ''].filter(Boolean),
+        expandedLines: rec.bullets.length ? rec.bullets : [rec.owner, rec.details],
+        summary: `${rec.title} — ${rec.owner}. ${rec.details}`
+      });
+      edges.push({ from: fromId, to: id, color, dashed: fromId === 'gestao' || fromId === 'futuras' });
+    });
+
+    const maxX = Math.max(...nodes.map(n => n.x + n.w)) + 24;
+    const maxY = Math.max(...nodes.map(n => n.y + n.h)) + 24;
+    diagramBounds = { w: Math.max(1024, maxX), h: Math.max(540, maxY) };
+
+    buildDiagram();
+    if (!nodes.some(n => n.id === selectedId)) selectedId = 'gestao';
+    if (pinnedNodeId && !nodes.some(n => n.id === pinnedNodeId)) pinnedNodeId = null;
+    selectNode(selectedId);
+    renderExpandedOverlay(pinnedNodeId ? nodes.find(n => n.id === pinnedNodeId) : null);
+  }
+
+  function renderExpandedOverlay(node) {
+    const overlay = $('map-overlay');
+    overlay.innerHTML = '';
+    if (!node) return;
+
+    const cardW = Math.max(node.w + 130, 390);
+    const titleLines = wrapText(node.fullTitle || node.title, 42, 0);
+    const rawLines = (node.expandedLines && node.expandedLines.length) ? node.expandedLines : node.lines;
+    const wrapped = [];
+    rawLines.forEach(item => {
+      const chunks = wrapText(item, 50, 0);
+      if (chunks.length) wrapped.push(...chunks);
+    });
+
+    const titleLineH = 20;
+    const lineH = 19;
+    const headerH = 22 + titleLines.length * titleLineH + 10;
+    const cardH = Math.max(node.h + 24, headerH + 14 + wrapped.length * lineH + 30);
+    let ox = node.x + (node.w - cardW) / 2;
+    if (ox < 8) ox = 8;
+    const oy = node.y;
+
+    const g = createSvg('g', {
+      class: 'expanded-card',
+      transform: `translate(${ox}, ${oy})`
+    });
+
+    g.appendChild(createSvg('rect', {
+      width: cardW, height: cardH, rx: 12,
+      stroke: colors[node.color]
+    }));
+
+    titleLines.forEach((tl, idx) => {
+      const titleEl = createSvg('text', {
+        x: 16, y: 26 + idx * titleLineH, 'font-size': 15, 'font-weight': 700
+      });
+      titleEl.textContent = tl;
+      g.appendChild(titleEl);
+    });
+
+    g.appendChild(createSvg('line', {
+      x1: 16, y1: headerH, x2: cardW - 16, y2: headerH,
+      stroke: colors[node.color], 'stroke-opacity': 0.35, 'stroke-width': 1
+    }));
+
+    wrapped.forEach((line, idx) => {
+      const t = createSvg('text', {
+        x: 16, y: headerH + 20 + idx * lineH, class: 'exp-line'
+      });
+      t.textContent = line;
+      g.appendChild(t);
+    });
+
+    const hint = createSvg('text', {
+      x: 16, y: cardH - 12, class: 'exp-meta'
+    });
+    hint.textContent = pinnedNodeId === node.id
+      ? 'Fixado • clique novamente ou no fundo para recolher'
+      : 'Clique para fixar • afaste o mouse para recolher';
+    g.appendChild(hint);
+
+    overlay.appendChild(g);
+  }
+
+  function buildDiagram() {
+    const defs = $('map-defs');
+    const edgesGroup = $('map-edges');
+    const nodesGroup = $('map-nodes');
+    defs.innerHTML = '';
+    edgesGroup.innerHTML = '';
+    nodesGroup.innerHTML = '';
+
+    Object.entries(colors).forEach(([name, hex]) => {
+      const marker = createSvg('marker', {
+        id: `arrow-${name}`, viewBox: '0 0 10 10', refX: 8.5, refY: 5,
+        markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse'
+      });
+      marker.appendChild(createSvg('path', { d: 'M 0 1.5 L 9 5 L 0 8.5 z', fill: hex }));
+      defs.appendChild(marker);
+    });
+
+    const nodeMap = Object.fromEntries(nodes.map(n => [n.id, n]));
+    edges.forEach(edge => {
+      const a = nodeMap[edge.from];
+      const b = nodeMap[edge.to];
+      if (!a || !b) return;
+      const x1 = a.x + a.w / 2;
+      const y1 = a.y + a.h;
+      const x2 = b.x + b.w / 2;
+      const y2 = b.y - 4;
+      const midY = y1 + (y2 - y1) * 0.5;
+      const d = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+      const path = createSvg('path', {
+        d, class: 'edge', stroke: colors[edge.color],
+        'marker-end': `url(#arrow-${edge.color})`
+      });
+      if (edge.dashed) path.setAttribute('stroke-dasharray', '6 5');
+      edgesGroup.appendChild(path);
+    });
+
+    nodes.forEach(node => {
+      const g = createSvg('g', {
+        class: `node${node.future ? ' future' : ''}`,
+        transform: `translate(${node.x}, ${node.y})`,
+        tabindex: '0',
+        role: 'button',
+        'data-id': node.id,
+        'aria-pressed': node.id === selectedId ? 'true' : 'false'
+      });
+
+      g.appendChild(createSvg('rect', {
+        width: node.w, height: node.h, rx: 12,
+        stroke: colors[node.color]
+      }));
+
+      const title = createSvg('text', {
+        x: node.w / 2, y: 26, 'text-anchor': 'middle',
+        'font-size': 14.5, 'font-weight': 700
+      });
+      title.textContent = node.title;
+      g.appendChild(title);
+
+      node.lines.forEach((line, idx) => {
+        const sub = createSvg('text', {
+          x: node.w / 2, y: 48 + idx * 17, 'text-anchor': 'middle',
+          'font-size': 12.5, class: 'subtitle'
+        });
+        sub.textContent = line;
+        g.appendChild(sub);
+      });
+
+      const badge = createSvg('text', {
+        x: node.w - 10, y: node.h - 8, 'text-anchor': 'end',
+        class: 'more-badge'
+      });
+      badge.textContent = '▸ expandir';
+      g.appendChild(badge);
+
+      g.addEventListener('mouseenter', () => {
+        if (!dragging && !pinnedNodeId) renderExpandedOverlay(node);
+      });
+      g.addEventListener('mouseleave', () => {
+        if (!pinnedNodeId) renderExpandedOverlay(null);
+      });
+      g.addEventListener('click', e => {
+        e.stopPropagation();
+        if (dragMoved) return;
+        pinnedNodeId = pinnedNodeId === node.id ? null : node.id;
+        selectNode(node.id);
+        renderExpandedOverlay(pinnedNodeId ? node : null);
+      });
+      g.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          pinnedNodeId = pinnedNodeId === node.id ? null : node.id;
+          selectNode(node.id);
+          renderExpandedOverlay(pinnedNodeId ? node : null);
+        }
+      });
+
+      nodesGroup.appendChild(g);
+    });
+  }
+
+  function selectNode(id) {
+    selectedId = id;
+    document.querySelectorAll('#map-nodes .node').forEach(el => {
+      el.setAttribute('aria-pressed', el.dataset.id === id ? 'true' : 'false');
+    });
+  }
+
+  function applyTransform() {
+    $('map-world').setAttribute('transform', `translate(${tx}, ${ty}) scale(${scale})`);
+    $('zoom-value').textContent = `${Math.round(scale * 100)}%`;
+  }
+
+  function centerDiagram() {
+    const svg = $('map');
+    const rect = svg.getBoundingClientRect();
+    const contentW = diagramBounds.w;
+    const contentH = diagramBounds.h;
+    const fitScale = Math.min((rect.width - 32) / contentW, (rect.height - 32) / contentH, 1.05);
+    scale = Math.max(0.38, Math.min(1.6, Number(fitScale.toFixed(2))));
+    tx = Math.round((rect.width - contentW * scale) / 2);
+    ty = Math.round(Math.max(16, (rect.height - contentH * scale) / 2));
+    applyTransform();
+  }
+
+  function zoomAt(factor, clientX, clientY) {
+    const svg = $('map');
+    const rect = svg.getBoundingClientRect();
+    const px = (clientX ?? rect.left + rect.width / 2) - rect.left;
+    const py = (clientY ?? rect.top + rect.height / 2) - rect.top;
+    const nextScale = Math.max(0.4, Math.min(2.2, Number((scale * factor).toFixed(2))));
+    const ratio = nextScale / scale;
+    tx = px - (px - tx) * ratio;
+    ty = py - (py - ty) * ratio;
+    scale = nextScale;
+    applyTransform();
+  }
+
+  function refreshViews() {
+    $('document').innerHTML = renderMarkdown(currentDoc);
+    if ($('editor').value !== currentDoc) $('editor').value = currentDoc;
+    syncDiagramFromDoc();
+  }
+
+  function switchTab(mode) {
+    const isView = mode === 'view';
+    $('tab-view').setAttribute('aria-selected', String(isView));
+    $('tab-edit').setAttribute('aria-selected', String(!isView));
+    $('tab-view').tabIndex = isView ? 0 : -1;
+    $('tab-edit').tabIndex = isView ? -1 : 0;
+    $('panel-view').hidden = !isView;
+    $('panel-edit').hidden = isView;
+    if (isView) refreshViews();
+  }
+
+  function insertDetailRecord(title, owner, description, parent, parentLabel) {
+    const now = new Date().toLocaleDateString('pt-BR');
+    const block = `\n### ${title} (${now})\n- **Responsável / Área:** ${owner}\n- **Vínculo:** ${parentLabel} [${parent}]\n- **Detalhes:** ${description}\n`;
+    const marker = '## Futuras Atribuições do Gerente';
+    let updated = currentDoc;
+    if (updated.includes(marker)) {
+      updated = updated.replace(marker, `${block}\n${marker}`);
+    } else {
+      updated = `${updated.trimEnd()}\n${block}`;
+    }
+    saveStorage(updated, true);
+    refreshViews();
+    centerDiagram();
+  }
+
+  function bindEvents() {
+    const map = $('map');
+
+    $('zoom-in').addEventListener('click', () => zoomAt(1.15));
+    $('zoom-out').addEventListener('click', () => zoomAt(0.87));
+    $('center-view').addEventListener('click', centerDiagram);
+    $('reset-view').addEventListener('click', () => {
+      scale = 1;
+      centerDiagram();
+    });
+
+    map.addEventListener('wheel', e => {
+      e.preventDefault();
+      zoomAt(e.deltaY < 0 ? 1.1 : 0.9, e.clientX, e.clientY);
+    }, { passive: false });
+
+    map.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      dragging = true;
+      dragMoved = false;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      dragOriginX = tx;
+      dragOriginY = ty;
+      map.classList.add('dragging');
+      map.setPointerCapture(e.pointerId);
+    });
+
+    map.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+      tx = dragOriginX + dx;
+      ty = dragOriginY + dy;
+      applyTransform();
+    });
+
+    const stopDrag = () => {
+      dragging = false;
+      map.classList.remove('dragging');
+      setTimeout(() => { dragMoved = false; }, 0);
+    };
+    map.addEventListener('pointerup', stopDrag);
+    map.addEventListener('pointercancel', stopDrag);
+    map.addEventListener('click', () => {
+      if (!dragMoved && pinnedNodeId) {
+        pinnedNodeId = null;
+        renderExpandedOverlay(null);
+      }
+    });
+
+    $('toggle-details').addEventListener('click', () => {
+      const ws = $('workspace');
+      const collapsed = ws.dataset.collapsed === 'true';
+      ws.dataset.collapsed = collapsed ? 'false' : 'true';
+      $('details').hidden = !collapsed;
+      $('toggle-details').setAttribute('aria-expanded', String(collapsed));
+      $('toggle-details').textContent = collapsed ? 'Ocultar Detalhes' : 'Mostrar Detalhes';
+      setTimeout(centerDiagram, 50);
+    });
+
+    $('tab-view').addEventListener('click', () => switchTab('view'));
+    $('tab-edit').addEventListener('click', () => switchTab('edit'));
+
+    $('editor').addEventListener('input', e => {
+      saveStorage(e.target.value, true);
+      syncDiagramFromDoc();
+      $('edit-feedback').textContent = 'Alteração salva localmente e fluxograma atualizado.';
+    });
+
+    $('save-pendrive').addEventListener('click', () => saveToPendrive(true));
+
+    window.addEventListener('resize', centerDiagram);
+  }
+
+  loadStorage();
+  refreshViews();
+  bindEvents();
+  detectServer();
+  requestAnimationFrame(centerDiagram);
+})();
+</script>
+</body>
+</html>
