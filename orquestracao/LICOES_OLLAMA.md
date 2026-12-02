@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `31`
-- **Total de Lições Ensinadas pela IA Online**: `23`
-- **Última Atualização**: `01/12/2026 14:08:08`
+- **Total de Tarefas Executadas pelo Ollama**: `32`
+- **Total de Lições Ensinadas pela IA Online**: `25`
+- **Última Atualização**: `01/12/2026 18:05:57`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -151,3 +151,15 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Usar PopupConsincoHelper compartilhado; para grid usar crop 3x com separador e fallback Clipboard (Ctrl+C + Tab + Esc); abortar se Lastro/Altura falharem sem gravar 100/50; conferir Selecao Inversa via OCR antes do F4**
 - ❌ **Como NÃO fazer**: `lastro = raw_lastro if raw_lastro.isdigit() else '100'`
 - ✅ **Como FAZER**: `if not dados_pulmao.get('lastro') or not dados_pulmao.get('altura'): return False`
+
+### 📌 Lição #24 — Categoria: `SQL` (2026-12-01 18:00:53)
+- **Erro Identificado na Revisão**: CTE_OPERACOES_TITULO somava todas as baixas parciais de um mesmo SEQTITULO sem filtrar :DT1/:DT2 e agrupava em 1 linha com a data da ultima baixa, fazendo um lancamento de R$ 4.792,43 aparecer como R$ 20.000,00.
+- **Regra Definitiva Aprendida**: **Em relatorios de movimentacao de acordos por periodo, quebrar operacoes ativas (PRIORIDADE_OP = 3 e VLROPERACAO > 0) dentro do periodo em 1 linha por SEQTITOPERACAO usando DTAOPERACAO em ULTIMO_RECEBIMENTO, mantendo CTE_ACORDO_RESUMO_GLOBAL sobre CTE_TITULOS_ACORDO e totais deduplicados por (NROACORDO, NROEMPRESA, SEQTITULO, SEQTITOPERACAO).**
+- ❌ **Como NÃO fazer**: `SUM(R.VLROPERACAO) AS VLROPERACAO ... GROUP BY R.SEQTITULO`
+- ✅ **Como FAZER**: `1 linha por SEQTITOPERACAO com PRIORIDADE_OP = 3 e VLROPERACAO > 0 no periodo (:DT1/:DT2) + UNION ALL fallback para titulos sem baixa ativa no periodo.`
+
+### 📌 Lição #25 — Categoria: `SQL` (2026-12-01 18:00:55)
+- **Erro Identificado na Revisão**: Acordo JBP pendente (Sem Titulo) com CODTIPOACORDO = 9 e MAC_TIPOACORDO.DESCRICAO = 'ACORDO JBP' caiu em VALOR_ACORDO em vez de VALOR_ACORDO_ACRJBP porque CTE_ACORDO_ACRJBP filtrava apenas LIKE '%ACRJBP%'.
+- **Regra Definitiva Aprendida**: **Na CTE_ACORDO_ACRJBP, alem de ESPECIE_TITULO = 'ACRJBP', incluir AC.CODTIPOACORDO = 9 e UPPER(TRIM(MTA.DESCRICAO)) LIKE '%JBP%' / UPPER(TRIM(A.DESCACORDO)) LIKE '%JBP%'.**
+- ❌ **Como NÃO fazer**: `UPPER(TRIM(MTA.DESCRICAO)) LIKE '%ACRJBP%' OR TO_CHAR(AC.CODTIPOACORDO) = 'ACRJBP'`
+- ✅ **Como FAZER**: `UPPER(TRIM(MTA.DESCRICAO)) LIKE '%JBP%' OR AC.CODTIPOACORDO = 9 OR UPPER(TRIM(A.DESCACORDO)) LIKE '%JBP%'`

@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guia Explicativo — Estoque, Giro e Permanência</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+      --danger-bg: #fee2e2;
+      --danger-text: #991b1b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 28px 18px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 24px 28px;
+      border-radius: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .header h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      line-height: 1.25;
+    }
+
+    .header p {
+      margin: 0;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    .btn-print {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-print:hover {
+      background: #1d4ed8;
+    }
+
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      break-inside: avoid;
+    }
+
+    .section h2 {
+      margin: 0 0 12px;
+      font-size: 17px;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section p {
+      margin: 0 0 10px;
+      font-size: 14.5px;
+      color: var(--muted);
+    }
+
+    .section p:last-child {
+      margin-bottom: 0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .mini-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .mini-card strong {
+      display: block;
+      font-size: 14px;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .mini-card span {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .formula-box {
+      background: var(--primary-soft);
+      border-left: 4px solid var(--primary);
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 10px 0;
+    }
+
+    .formula-box .formula-title {
+      font-weight: 700;
+      font-size: 14.5px;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .formula-box .formula-math {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13.5px;
+      color: #1e3a8a;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .formula-box .formula-desc {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-danger { background: var(--danger-bg); color: var(--danger-text); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .highlight-row {
+      background: #f8fafc;
+      font-weight: 600;
+    }
+
+    .note {
+      font-size: 13px;
+      color: #64748b;
+      margin-top: 8px;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+      .btn-print {
+        display: none;
+      }
+      .header {
+        background: #0f172a !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .section {
+        box-shadow: none;
+        border: 1px solid #cbd5e1;
+        margin-bottom: 12px;
+        padding: 16px 18px;
+      }
+      .formula-box, .badge, th {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Como Calculamos o Estoque, Giro e Permanência</h1>
+        <p>Guia resumido em linguagem simples — Painel Financeiro de Estoque (Fev/2026 a Nov/2026)</p>
+      </div>
+      <button class="btn-print" onclick="window.print()">Imprimir / Salvar em PDF</button>
+    </header>
+
+    <section class="section">
+      <h2>1. De onde vêm os números?</h2>
+      <p>
+        Todos os valores são apurados diariamente no sistema da empresa (<strong>ERP Consinco</strong>), olhando apenas para
+        <strong>produtos de revenda</strong> (itens de uso interno/almoxarifado ficam de fora para não distorcer o estoque comercial).
+      </p>
+      <p>
+        O acompanhamento cobre <strong>17 lojas</strong> (lojas 1 a 8, 11 a 18 e 50), agrupadas por <strong>Departamento</strong>
+        (Bebidas, Mercearia, Perecíveis, Perfumaria e Limpeza, Não Alimento, Produtos Pet, etc.). No painel, você pode ver cada loja
+        individualmente ou o <strong>Consolidado da Rede</strong> (que soma os números de todas as lojas).
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>2. O que significa cada valor em Reais (R$)</h2>
+      <div class="grid-2">
+        <div class="mini-card">
+          <strong>Estoque Inicial (R$)</strong>
+          <span>É o valor de custo do estoque no começo do mês (igual ao Estoque Final do último dia do mês anterior). Se um produto não teve movimento no mês, o sistema mantém o último saldo e o último custo registrados.</span>
+        </div>
+        <div class="mini-card">
+          <strong>Estoque Final (R$)</strong>
+          <span>Quanto vale a mercadoria que sobrou na loja no último dia do mês: <em>Quantidade em Estoque × Custo Médio Líquido do dia</em>.</span>
+        </div>
+        <div class="mini-card">
+          <strong>Estoque Médio (R$)</strong>
+          <span>É a média entre o estoque do início e do fim do mês: <em>(Estoque Inicial + Estoque Final) ÷ 2</em>.</span>
+        </div>
+        <div class="mini-card">
+          <strong>Estoque Sem Giro (R$)</strong>
+          <span>Soma do Estoque Final apenas dos produtos que tiveram <strong>zero unidades vendidas</strong> no mês. Mostra o dinheiro "parado" na loja.</span>
+        </div>
+        <div class="mini-card">
+          <strong>Compras (R$)</strong>
+          <span>Valor total das entradas de mercadorias (notas de compra) registradas no mês.</span>
+        </div>
+        <div class="mini-card">
+          <strong>Venda Líquida (R$)</strong>
+          <span>Total vendido aos clientes no mês já descontando as devoluções (<em>Vendas − Devoluções</em>).</span>
+        </div>
+        <div class="mini-card">
+          <strong>CMV Líquido (Custo da Mercadoria Vendida)</strong>
+          <span>Quanto custou para a empresa (a preço de custo) o que foi vendido no mês, já descontando o custo das devoluções.</span>
+        </div>
+        <div class="mini-card">
+          <strong>Margem Bruta (R$ e %)</strong>
+          <span>Ganho bruto sobre a venda antes das despesas da loja: <em>Venda Líquida − CMV Líquido</em>. Em percentual: <em>(Margem ÷ Venda Líquida) × 100</em>.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>3. Como calculamos o Giro e a Permanência</h2>
+
+      <div class="formula-box">
+        <div class="formula-title">Giro de Estoque (em vezes por mês — ex: 1,58x)</div>
+        <div class="formula-math">Giro = CMV Líquido ÷ Estoque Médio</div>
+        <div class="formula-desc">
+          Mostra quantas vezes o estoque médio "girou" (foi vendido e reposto) no mês.
+          <strong>Por que usamos o CMV e não a Venda?</strong> Porque tanto o Estoque quanto o CMV estão medidos a <em>preço de custo</em> — assim comparamos "custo com custo", sem inflar o giro com a margem de lucro. Quanto maior o giro, mais rápido o dinheiro volta para o caixa.
+        </div>
+      </div>
+
+      <div class="formula-box">
+        <div class="formula-title">Média de Permanência — PMR (em dias — ex: 19,0 dias)</div>
+        <div class="formula-math">Permanência (dias) = (Estoque Médio ÷ CMV Líquido) × Dias do Mês</div>
+        <div class="formula-desc">
+          Estima quantos dias, em média, a mercadoria fica parada na loja até ser vendida. Em meses fechados usa-se os dias do calendário (28, 30 ou 31); se o mês ainda estiver em andamento (parcial), usa-se apenas a quantidade de dias apurados até a data.
+        </div>
+      </div>
+
+      <div class="legend">
+        <span class="badge badge-ok">Verde: até 30 dias (Saudável / giro rápido)</span>
+        <span class="badge badge-warn">Amarelo: 31 a 60 dias (Atenção / giro moderado)</span>
+        <span class="badge badge-danger">Vermelho: acima de 60 dias ou Sem venda (Estoque lento/parado)</span>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>4. Exemplos Práticos com Números Reais (Nov/2026 — 30 dias)</h2>
+      <p>Veja abaixo a conta aplicada na prática em dois cenários reais do fechamento de novembro de 2026:</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Indicador / Conta</th>
+            <th class="num">Caso A: Loja 3 — Bebidas</th>
+            <th class="num">Caso B: Rede (17 Lojas)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Estoque Inicial</td>
+            <td class="num">R$ 547.181,88</td>
+            <td class="num">R$ 48.602.928,86</td>
+          </tr>
+          <tr>
+            <td>Estoque Final</td>
+            <td class="num">R$ 607.400,34</td>
+            <td class="num">R$ 52.544.471,53</td>
+          </tr>
+          <tr class="highlight-row">
+            <td>Estoque Médio = (Inicial + Final) ÷ 2</td>
+            <td class="num">R$ 577.291,11</td>
+            <td class="num">R$ 50.573.700,20</td>
+          </tr>
+          <tr>
+            <td>Venda Líquida</td>
+            <td class="num">R$ 1.110.057,01</td>
+            <td class="num">R$ 48.877.574,48</td>
+          </tr>
+          <tr>
+            <td>CMV Líquido (Custo do vendido)</td>
+            <td class="num">R$ 912.607,50</td>
+            <td class="num">R$ 32.922.714,63</td>
+          </tr>
+          <tr>
+            <td>Margem Bruta = Venda − CMV (% sobre Venda)</td>
+            <td class="num">R$ 197.449,51 (17,8%)</td>
+            <td class="num">R$ 15.954.859,85 (32,6%)</td>
+          </tr>
+          <tr>
+            <td>Estoque Sem Giro (% do Estoque Final)</td>
+            <td class="num">R$ 20.570,05 (3,4%)</td>
+            <td class="num">R$ 24.516.728,20 (46,7%)</td>
+          </tr>
+          <tr class="highlight-row">
+            <td>Giro = CMV Líquido ÷ Estoque Médio</td>
+            <td class="num">1,58x no mês</td>
+            <td class="num">0,65x no mês</td>
+          </tr>
+          <tr class="highlight-row">
+            <td>Permanência = (Estq. Médio ÷ CMV) × 30 dias</td>
+            <td class="num"><span class="badge badge-ok" style="padding:2px 8px;font-size:12px;">19,0 dias</span></td>
+            <td class="num"><span class="badge badge-warn" style="padding:2px 8px;font-size:12px;">46,1 dias</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="note">
+        <strong>Leitura rápida:</strong> Na Loja 3 (Bebidas), o estoque gira rápido (1,58 vez no mês, ficando apenas 19 dias parado) e quase nada fica sem venda (3,4%). Já na Rede inteira, a permanência média sobe para 46,1 dias porque 46,7% do valor em estoque está em itens que não tiveram saída no mês.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>5. Como funcionam os cartões acumulados no topo do painel?</h2>
+      <p>
+        Quando o painel resume todo o período (Fev/2026 a Nov/2026) nos cartões do topo, os cálculos seguem a mesma lógica:
+      </p>
+      <p>
+        • <strong>Estoque Médio Mensal:</strong> é a média dos estoques médios de todos os meses do período.<br />
+        • <strong>CMV Líquido e Venda Líquida Acumulados:</strong> são a soma de todos os meses.<br />
+        • <strong>Permanência Média (PMR) do Período:</strong> não é uma média simples dos meses; ela é recalculada sobre o total:
+        <em>(Estoque Médio Mensal ÷ CMV Total Acumulado) × Total de Dias do Período</em>.
+      </p>
+    </section>
+  </div>
+</body>
+</html>
