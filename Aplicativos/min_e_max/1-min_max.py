@@ -2,6 +2,7 @@ import os
 import re
 import math
 import json
+import unicodedata
 from pathlib import Path
 from datetime import datetime
 import pandas as pd
@@ -73,7 +74,67 @@ if __name__ == '__main__':
     except NameError:
         pass
 
-def calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_lookup, lojas_especiais_lookup=None):
+def _normalizar_texto_busca(texto):
+    """Normaliza descrição de produto para busca de exceções (sem acentos, maiúscula, unidades coladas)."""
+    if texto is None:
+        return ''
+    s = unicodedata.normalize('NFKD', str(texto))
+    s = ''.join(ch for ch in s if not unicodedata.combining(ch))
+    s = s.upper().strip()
+    s = re.sub(r'\s+', ' ', s)
+    s = re.sub(r'(\d)\s+(ML|L|G|KG)\b', r'\1\2', s)
+    return s
+
+
+def _aplicar_excecao_dias_seguranca(
+    dias_seguranca_atual,
+    codigo_empresa,
+    dept,
+    descricao_produto,
+    min_dias_seg_floor,
+    excecoes_lookup=None,
+):
+    """Aplica a primeira exceção ativa compatível de excecoes_dias_seguranca.json."""
+    if not excecoes_lookup:
+        return dias_seguranca_atual
+
+    emp_str = str(codigo_empresa)
+    dept_norm = _normalizar_texto_busca(dept)
+    desc_norm = _normalizar_texto_busca(descricao_produto)
+
+    for regra in excecoes_lookup:
+        if not regra.get('ativo', True):
+            continue
+
+        lojas = regra.get('lojas')
+        if lojas:
+            lojas_norm = [str(l).strip() for l in lojas]
+            if '*' not in lojas_norm and emp_str not in lojas_norm:
+                continue
+
+        dept_regra = regra.get('departamento')
+        if dept_regra:
+            if _normalizar_texto_busca(dept_regra) != dept_norm:
+                continue
+
+        termos_todos = regra.get('termos_todos') or []
+        if not all(_normalizar_texto_busca(t) in desc_norm for t in termos_todos):
+            continue
+
+        termos_excluir = regra.get('termos_excluir') or []
+        if any(_normalizar_texto_busca(t) in desc_norm for t in termos_excluir):
+            continue
+
+        modo = str(regra.get('modo', 'fixo')).strip().lower()
+        dias_valor = int(regra.get('dias', dias_seguranca_atual))
+        if modo == 'reducao':
+            return max(min_dias_seg_floor, dias_seguranca_atual - dias_valor)
+        return max(min_dias_seg_floor, dias_valor)
+
+    return dias_seguranca_atual
+
+
+def calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_lookup, lojas_especiais_lookup=None, excecoes_dias_lookup=None):
     """
     Função dedicada a calcular as novas propriedades de Estoque Mínimo e Máximo,
     respeitando regras padrão globais e regras individuais customizadas por loja (ex: Loja 14).
@@ -135,6 +196,14 @@ def calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_look
     else:
         # Aplica redução de dias para lojas em tratamento especial (ex: lojas 4 e 14 em reforma)
         dias_seguranca = max(min_dias_seg_floor, dias_seguranca_padrao - reducao_dias_seg)
+        dias_seguranca = _aplicar_excecao_dias_seguranca(
+            dias_seguranca,
+            codigo_empresa,
+            dept,
+            row.get('DESCRICAO_PRODUTO', ''),
+            min_dias_seg_floor,
+            excecoes_dias_lookup,
+        )
     minimo_dias = dias_seguranca * venda_media
 
     # 2. Definir o piso mínimo do produto (Regras 4, 10, 14 e Regra 18 para Ranking C)
@@ -761,6 +830,20 @@ def processar_calculos():
         except Exception as e:
             print(f"Erro ao carregar lojas_especiais.json: {e}")
 
+    # Carregar excecoes_dias_seguranca.json para exceções específicas por produto/loja
+    excecoes_dias_path = Path(__file__).parent / 'excecoes_dias_seguranca.json'
+    excecoes_dias_lookup = []
+    if excecoes_dias_path.exists():
+        try:
+            with open(excecoes_dias_path, 'r', encoding='utf-8') as f:
+                excecoes_dias_lookup = json.load(f)
+            ativas = [r for r in excecoes_dias_lookup if r.get('ativo', True)]
+            print(f"Sucesso: {len(ativas)} exceção(ões) ativa(s) de dias de segurança carregada(s) de '{excecoes_dias_path.name}'.")
+            for r in ativas:
+                print(f"  -> {r.get('descricao', 'Exceção sem descrição')} (modo: {r.get('modo', 'fixo')}, dias: {r.get('dias')})")
+        except Exception as e:
+            print(f"Erro ao carregar excecoes_dias_seguranca.json: {e}")
+
     # Utilizar coluna RANK vinda diretamente do query.parquet (Regra 18)
     if 'RANK' in df.columns:
         rank_from_query = df['RANK'].astype(str).str.strip().str.upper()
@@ -783,7 +866,7 @@ def processar_calculos():
             'CAPACIDADE_GONDOLA_SUG',
         ]
     ] = df.apply(
-        lambda row: calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_lookup, lojas_especiais_lookup),
+        lambda row: calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_lookup, lojas_especiais_lookup, excecoes_dias_lookup),
         axis=1,
     )
 

@@ -11,7 +11,7 @@
     "descricao": "Loja 4 em reforma - reducao preventiva de estoque sem risco de ruptura",
     "min_piso_unitario": 3,
     "max_piso_unitario": 6,
-    "reducao_dias_seguranca": 2,
+    "reducao_dias_seguranca": 4,
     "min_dias_seguranca_floor": 1,
     "pct_diferenca_alvo": 0.40
   },

@@ -66,6 +66,18 @@ Isso zera automaticamente colunas de lojas que não foram solicitadas no filtro,
 
 ---
 
-## 5. Arquivo de Referência
+## 5. Estoque dos CDs (`CD15_ESTQ`, `CD50_ESTQ`) e Papéis de `MRL_CUSTODIA` vs `MRL_PRODUTOEMPRESA`
+
+- **Inclusão de CDs após `EMB`:** Para exibir o estoque disponível dos centros de distribuição (`15` e `50`) logo após a coluna `EMB`:
+  - Adicione `15` e `50` no `IN (...)` da CTE `ESTOQUE_LOJA` e projete `ESTQ_15` / `ESTQ_50` na CTE `ESTOQUE_PIVOT`.
+  - Exiba `NVL(E.ESTQ_15, 0) AS CD15_ESTQ` e `NVL(E.ESTQ_50, 0) AS CD50_ESTQ` **sem** condicionar ao filtro `:LT1`, garantindo visibilidade do saldo dos CDs mesmo quando o comprador filtrar apenas um subconjunto de lojas.
+  - Mantenha `TOTAL_ESTOQUE` e o `WHERE` final somando apenas as lojas da grade (`L1..L18`) para não distorcer o total das lojas nem listar produtos sem venda/estoque nas lojas.
+- **Por que manter `MRL_PRODUTOEMPRESA` para estoque e `MRL_CUSTODIA` para vendas:**
+  - **`MRL_CUSTODIA`** é uma tabela histórica/diária (uma linha por produto/empresa/dia), sendo a fonte oficial e mais rápida para apurar **vendas por período** (`SUM(QTDVDA)` por `DTAENTRADASAIDA`).
+  - **`MRL_PRODUTOEMPRESA`** é uma tabela de posição instantânea em tempo real (apenas 1 linha por `SEQPRODUTO, NROEMPRESA`), sendo a fonte mais rápida e correta para **estoque disponível atual** com abatimento de reservas em aberto (`ESTQLOJA + ESTQDEPOSITO - QTDRESERVADAVDA - QTDRESERVADARECEB`, podendo incluir `QTDRESERVADAFIXA` e `QTDRESERVADAFISC` quando aplicável nos CDs).
+
+---
+
+## 6. Arquivo de Referência
 - **Query completa homologada**: [`Aplicativos/gerenciamento_sql/querys/pedido_grade_loja.sql`](file:///c:/Users/usr/Downloads/Equipes_Agentes/Aplicativos/gerenciamento_sql/querys/pedido_grade_loja.sql)
 - **Procedimento Var-F7**: [`Aplicativos/gerenciamento_sql/Var-F7/pedido_grade_loja.md`](file:///c:/Users/usr/Downloads/Equipes_Agentes/Aplicativos/gerenciamento_sql/Var-F7/pedido_grade_loja.md)
