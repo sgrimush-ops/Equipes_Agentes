@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
 - **Total de Tarefas Executadas pelo Ollama**: `34`
-- **Total de Lições Ensinadas pela IA Online**: `26`
-- **Última Atualização**: `03/12/2026 11:39:11`
+- **Total de Lições Ensinadas pela IA Online**: `28`
+- **Última Atualização**: `03/12/2026 14:50:37`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -169,3 +169,15 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Ao auditar Movimento de Titulos de Direito vs MSUV_ACORDOPROMOC: (1) AC.DTAALTERACAO no LEFT JOIN de parcelas libera parcelas fora do periodo :DT1/:DT2; (2) titulos DEVREC sao devolucoes financeiras e nao existem em MSUV_ACORDOPROMOC; (3) filtro opcional por numero de acordo via bind numerico :NR2 deve usar (NVL(TO_NUMBER(:NR2), 0) = 0 OR A.NROACORDO = TO_NUMBER(:NR2)).**
 - ❌ **Como NÃO fazer**: `LEFT JOIN CTE_TITULOS_GLOBAL ON ... AND (TG.TEVE_MOV_QUITACAO_PERIODO = 1 OR TRUNC(AC.DTAALTERACAO) BETWEEN :DT1 AND :DT2)`
 - ✅ **Como FAZER**: `LEFT JOIN CTE_TITULOS_GLOBAL ON ... AND (TG.TEVE_MOV_QUITACAO_PERIODO = 1 OR TRUNC(A.DTAEMISSAO) BETWEEN :DT1 AND :DT2) e filtro opcional de acordo via (NVL(TO_NUMBER(:NR2), 0) = 0 OR A.NROACORDO = TO_NUMBER(:NR2))`
+
+### 📌 Lição #27 — Categoria: `PYTHON` (2026-12-03 14:50:29)
+- **Erro Identificado na Revisão**: Formatar Código Empresa com zfill(3) ou texto Loja 00/Loja 0 ao gerar digitar.xlsx em acao_preparar_pedido_loja.py
+- **Regra Definitiva Aprendida**: **Em acao_preparar_pedido_loja.py, o arquivo digitar.xlsx deve conter apenas o numero inteiro da loja de 1 ate 18 na coluna Código Empresa, sem prefixo Loja, sem Loja 00/Loja 0 e sem zfill(3).**
+- ❌ **Como NÃO fazer**: `df_final['CODIGO_EMPRESA'].apply(lambda x: str(int(float(x))).zfill(3))`
+- ✅ **Como FAZER**: `df_final['CODIGO_EMPRESA'] = self._parse_numeric_series(df_final['CODIGO_EMPRESA'], default=0).round(0).astype(int)`
+
+### 📌 Lição #28 — Categoria: `PYTHON` (2026-12-03 14:50:37)
+- **Erro Identificado na Revisão**: Usar dropdown com write('S')+down ou verificacao redundante Ctrl+C no comprador, e usar numero+dropdown(down/up) na loja nos digitadores GAM (digitador_pedido_supply.py e digitador_pedido_unico.py)
+- **Regra Definitiva Aprendida**: **Nos digitadores GAM (Supply e Unico), o campo comprador deve receber diretamente pyperclip.copy('SUPPLY') + Ctrl+A + Ctrl+V + Tab (sem dropdown e sem verificacao Ctrl+C). Na digitacao da loja do item, digitar diretamente f'{loja_id}-BAKLIZI' sem usar setas down/up.**
+- ❌ **Como NÃO fazer**: `pyautogui.write('S'); pyautogui.press('down') / pyautogui.write(loja_id); pyautogui.press('down'); pyautogui.press('up')`
+- ✅ **Como FAZER**: `pyperclip.copy('SUPPLY'); pyautogui.hotkey('ctrl', 'a'); pyautogui.hotkey('ctrl', 'v'); pyautogui.press('tab') / pyautogui.write(f'{loja_id}-BAKLIZI')`

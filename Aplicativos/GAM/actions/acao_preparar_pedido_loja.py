@@ -166,7 +166,8 @@ class AcaoPrepararDados(BaseAction):
                             'EMBL_COMPRA': emb_val,
                         })
                 else:
-                    loja_num = int(round(self._parse_numeric_value(loja_raw, default=0)))
+                    match_loja = re.search(r'\d+', loja_raw)
+                    loja_num = int(match_loja.group()) if match_loja else int(round(self._parse_numeric_value(loja_raw, default=0)))
                     registros.append({
                         'CODIGO_EMPRESA': loja_num,
                         'CODIGO_PRODUTO': cod_prod,
@@ -257,11 +258,16 @@ class AcaoPrepararDados(BaseAction):
                 if col not in df_final.columns:
                     df_final[col] = ''
 
-            # Garantir formatação de CODIGO_EMPRESA (zfill 3)
-            df_final['CODIGO_EMPRESA'] = df_final['CODIGO_EMPRESA'].apply(lambda x: str(int(float(x))).zfill(3))
+            # Garantir CODIGO_EMPRESA como inteiro puro (1 a 18, sem "Loja 00"/"Loja 0" ou zeros à esquerda)
+            df_final['CODIGO_EMPRESA'] = self._parse_numeric_series(df_final['CODIGO_EMPRESA'], default=0).round(0).astype(int)
 
-            # Filtrar somente registros onde Pedir > 0 e a Loja não seja 15 (CD)
-            df_final = df_final[(df_final['Pedir'] > 0) & (df_final['CODIGO_EMPRESA'] != '015')].copy()
+            # Filtrar somente registros onde Pedir > 0, loja entre 1 e 18, e a Loja não seja 15 (CD)
+            df_final = df_final[
+                (df_final['Pedir'] > 0) &
+                (df_final['CODIGO_EMPRESA'] >= 1) &
+                (df_final['CODIGO_EMPRESA'] <= 18) &
+                (df_final['CODIGO_EMPRESA'] != 15)
+            ].copy()
 
             # Ordenar por Empresa e Código Produto
             df_final = df_final.sort_values(by=['CODIGO_EMPRESA', 'CODIGO_PRODUTO'])

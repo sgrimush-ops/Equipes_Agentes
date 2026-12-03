@@ -119,16 +119,22 @@ class OrderProcessorUnico:
             
             # após mais 6 tab, selecionar o comprador "SUPPLY"
             pyautogui.press('tab', presses=6, interval=0.05)
+            time.sleep(0.3)
+
+            # Campo restrito no ERP (não aceita digitação letra a letra). Cola diretamente "SUPPLY".
+            import pyperclip
+            pyperclip.copy("SUPPLY")
             time.sleep(0.2)
-            pyautogui.write('S')
+            pyautogui.hotkey('ctrl', 'a')
             time.sleep(0.1)
-            pyautogui.press('down')
-            time.sleep(0.1)
+            pyautogui.hotkey('ctrl', 'v')
+            time.sleep(1.0)
+            pyautogui.press('tab')
+            time.sleep(0.3)
             
-            # agora teclar 5 tab para chegar em Tipo de pedido, 2 vezes "seta baixo"
-            pyautogui.press('tab', presses=5, interval=0.1)
-            time.sleep(0.2)
-            pyautogui.press('down', presses=2)
+            # agora teclar 4 tab para chegar em Tipo de pedido (ajustado pelo tab extra acima), 2 vezes "seta baixo"
+            pyautogui.press('tab', presses=4, interval=0.1)
+            pyautogui.press('down', presses=2, interval=0.1)
             time.sleep(0.2)
 
             items_processed = 0
@@ -200,17 +206,9 @@ class OrderProcessorUnico:
                 pyautogui.press('tab')
                 time.sleep(0.2)
                 
-                # Formatar loja se for apenas número e precisar (usualmente loja 15 pode precisar de zero à esquerda ou não,
-                # mantemos o texto original se possível. O padrão de outras macros não colocava zfill se não fosse pedido.
-                # A pedido anterior a 'loja_id' era digitada diretamente.)
-                pyautogui.write(loja_id)
-                time.sleep(0.8) # aguardar carregar box
-                
-                # quando aparecer no box selecionar a loja via seqüência de teclado
-                pyautogui.press('down')
-                time.sleep(0.1)
-                pyautogui.press('up')
-                time.sleep(0.1)
+                # Otimização de tempo: digitar o nome completo da loja diretamente ao invés de usar dropdown/setas
+                pyautogui.write(f"{loja_id}-BAKLIZI")
+                time.sleep(0.2)
                 
                 if items_processed + 1 == total_items:
                     pyautogui.press('tab')

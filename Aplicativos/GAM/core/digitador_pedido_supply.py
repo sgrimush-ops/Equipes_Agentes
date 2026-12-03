@@ -128,33 +128,17 @@ class OrderProcessorSupply:
                 
                 # após mais 6 tab, selecionar o comprador padrão (SUPPLY)
                 pyautogui.press('tab', presses=6, interval=0.05)
-                time.sleep(0.5)
-                
-                # Verificação inteligente: se já for SUPPLY, não mexe
+                time.sleep(0.3)
+
+                # Campo restrito no ERP (não aceita digitação letra a letra). Cola diretamente "SUPPLY".
+                import pyperclip
+                pyperclip.copy("SUPPLY")
+                time.sleep(0.2)
                 pyautogui.hotkey('ctrl', 'a')
                 time.sleep(0.1)
-                pyautogui.hotkey('ctrl', 'c')
-                time.sleep(0.3)
-                
-                import pyperclip
-                try:
-                    c_comprador = pyperclip.paste().strip().upper()
-                except:
-                    c_comprador = ""
-
-                if "SUPPLY" not in c_comprador:
-                    # Campo restrito no ERP (não aceita digitação letra a letra). Usando paste seguro com intervalos ampliados.
-                    import pyperclip
-                    pyperclip.copy("SUPPLY")
-                    time.sleep(0.2)
-                    pyautogui.press('backspace')
-                    time.sleep(0.1)
-                    pyautogui.hotkey('ctrl', 'v')
-                    time.sleep(1.0) # Mais tempo para o ERP validar o colar antes do TAB
-                    pyautogui.press('tab')
-                else:
-                    # Se já for SUPPLY, apenas um TAB para garantir o foco
-                    pyautogui.press('tab')
+                pyautogui.hotkey('ctrl', 'v')
+                time.sleep(1.0) # Mais tempo para o ERP validar o colar antes do TAB
+                pyautogui.press('tab')
                 time.sleep(0.3)
                 
                 # agora teclar 4 tab para chegar em Tipo de pedido (ajustado pelo tab extra acima), 2 vezes "seta baixo"
