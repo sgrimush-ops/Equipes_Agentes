@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
 - **Total de Tarefas Executadas pelo Ollama**: `34`
-- **Total de Lições Ensinadas pela IA Online**: `25`
-- **Última Atualização**: `02/12/2026 11:20:58`
+- **Total de Lições Ensinadas pela IA Online**: `26`
+- **Última Atualização**: `03/12/2026 11:39:11`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -163,3 +163,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Na CTE_ACORDO_ACRJBP, alem de ESPECIE_TITULO = 'ACRJBP', incluir AC.CODTIPOACORDO = 9 e UPPER(TRIM(MTA.DESCRICAO)) LIKE '%JBP%' / UPPER(TRIM(A.DESCACORDO)) LIKE '%JBP%'.**
 - ❌ **Como NÃO fazer**: `UPPER(TRIM(MTA.DESCRICAO)) LIKE '%ACRJBP%' OR TO_CHAR(AC.CODTIPOACORDO) = 'ACRJBP'`
 - ✅ **Como FAZER**: `UPPER(TRIM(MTA.DESCRICAO)) LIKE '%JBP%' OR AC.CODTIPOACORDO = 9 OR UPPER(TRIM(A.DESCACORDO)) LIKE '%JBP%'`
+
+### 📌 Lição #26 — Categoria: `SQL` (2026-12-03 11:39:11)
+- **Erro Identificado na Revisão**: Divergencia entre Movimento de Titulos de Direito (Consinco) e query de Acordos por alteracao de capa (AC.DTAALTERACAO) e ausencia de filtro por numero de acordo (NR2)
+- **Regra Definitiva Aprendida**: **Ao auditar Movimento de Titulos de Direito vs MSUV_ACORDOPROMOC: (1) AC.DTAALTERACAO no LEFT JOIN de parcelas libera parcelas fora do periodo :DT1/:DT2; (2) titulos DEVREC sao devolucoes financeiras e nao existem em MSUV_ACORDOPROMOC; (3) filtro opcional por numero de acordo via bind numerico :NR2 deve usar (NVL(TO_NUMBER(:NR2), 0) = 0 OR A.NROACORDO = TO_NUMBER(:NR2)).**
+- ❌ **Como NÃO fazer**: `LEFT JOIN CTE_TITULOS_GLOBAL ON ... AND (TG.TEVE_MOV_QUITACAO_PERIODO = 1 OR TRUNC(AC.DTAALTERACAO) BETWEEN :DT1 AND :DT2)`
+- ✅ **Como FAZER**: `LEFT JOIN CTE_TITULOS_GLOBAL ON ... AND (TG.TEVE_MOV_QUITACAO_PERIODO = 1 OR TRUNC(A.DTAEMISSAO) BETWEEN :DT1 AND :DT2) e filtro opcional de acordo via (NVL(TO_NUMBER(:NR2), 0) = 0 OR A.NROACORDO = TO_NUMBER(:NR2))`

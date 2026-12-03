@@ -43,31 +43,35 @@ class OrderProcessorSupply:
             # Carregar dados
             df = pd.read_excel('bd_saida/digitar.xlsx', dtype=str)
             
-            col_codigo = 'CODIGO_PRODUTO'
-            if 'CODIGO_PRODUTO' not in df.columns:
-                msg = "Coluna 'CODIGO_PRODUTO' não encontrada na planilha 'digitar.xlsx'."
+            col_codigo = next((c for c in ['CODIGO_PRODUTO', 'Código Produto'] if c in df.columns), None)
+            if not col_codigo:
+                msg = "Coluna 'CODIGO_PRODUTO' (ou 'Código Produto') não encontrada na planilha 'digitar.xlsx'."
                 if update_callback: update_callback({'error': msg})
                 else: print(msg)
                 return
             
-            if 'descricao' not in df.columns:
+            col_desc = next((c for c in ['Descrição', 'descricao', 'DESCRICAO'] if c in df.columns), None)
+            if not col_desc:
                 df['descricao'] = ''
+                col_desc = 'descricao'
 
             # Checks columns
-            if 'CODIGO_EMPRESA' not in df.columns:
-                msg = "Coluna 'CODIGO_EMPRESA' não encontrada na planilha 'digitar.xlsx'."
+            col_empresa = next((c for c in ['CODIGO_EMPRESA', 'Código Empresa'] if c in df.columns), None)
+            if not col_empresa:
+                msg = "Coluna 'CODIGO_EMPRESA' (ou 'Código Empresa') não encontrada na planilha 'digitar.xlsx'."
                 if update_callback: update_callback({'error': msg})
                 else: print(msg)
                 return
 
-            if 'Pedir' not in df.columns:
+            col_pedir = next((c for c in ['Pedir', 'Quantidade (CX)'] if c in df.columns), None)
+            if not col_pedir:
                 msg = "Coluna 'Pedir' não encontrada na planilha 'digitar.xlsx'."
                 if update_callback: update_callback({'error': msg})
                 else: print(msg)
                 return
 
             # Converter para numérico e filtrar o que será pedido > 0
-            df['pedir_num'] = pd.to_numeric(df['Pedir'].astype(str).str.replace(',', '.'), errors='coerce').fillna(0)
+            df['pedir_num'] = pd.to_numeric(df[col_pedir].astype(str).str.replace(',', '.'), errors='coerce').fillna(0)
             valid_rows = df[df['pedir_num'] > 0]
             total_items = len(valid_rows)
 
@@ -89,12 +93,12 @@ class OrderProcessorSupply:
             if stop_event and stop_event.is_set(): return
 
             items_processed = 0
-            unique_stores = valid_rows['CODIGO_EMPRESA'].unique()
+            unique_stores = valid_rows[col_empresa].unique()
 
             for current_store in unique_stores:
                 if stop_event and stop_event.is_set(): return
                 
-                store_rows = valid_rows[valid_rows['CODIGO_EMPRESA'] == current_store]
+                store_rows = valid_rows[valid_rows[col_empresa] == current_store]
                 total_items_store = len(store_rows)
 
                 str_store = str(current_store).replace('.0', '')
@@ -116,8 +120,8 @@ class OrderProcessorSupply:
                 pyautogui.press('enter') # exibe msg na tela que precisamos teclar enter
                 time.sleep(0.5)
                 
-                # na sequencia precisamos de 6 tab, para chegar na empresa de faturamento; digitar nesse campo 015
-                pyautogui.press('tab', presses=6, interval=0.05)
+                # na sequencia precisamos de 7 tab, para chegar na empresa de faturamento; digitar nesse campo 015
+                pyautogui.press('tab', presses=7, interval=0.05)
                 time.sleep(0.2)
                 pyautogui.write('015')
                 time.sleep(0.2)
@@ -183,7 +187,7 @@ class OrderProcessorSupply:
                             time.sleep(0.5)
                         if update_callback: update_callback({'status': 'Processando'})
 
-                    loja_id_raw = str(row.get('CODIGO_EMPRESA', '')).strip().replace('.0', '')
+                    loja_id_raw = str(row.get(col_empresa, '')).strip().replace('.0', '')
                     loja_id = loja_id_raw.zfill(3) if loja_id_raw.isdigit() else loja_id_raw
                     qtd_val = row['pedir_num']
                     # formatar para tentar remover decimais inúteis
@@ -193,7 +197,7 @@ class OrderProcessorSupply:
                         qtd = str(qtd_val).replace('.', ',')
 
                     codigo = str(row.get(col_codigo, '')).strip().replace('.0', '')
-                    descricao = str(row.get('descricao', "Sem descrição")).strip()
+                    descricao = str(row.get(col_desc, "Sem descrição")).strip()
                     
                     if not codigo or str(codigo).lower() == 'nan':
                         continue

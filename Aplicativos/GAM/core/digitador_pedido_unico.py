@@ -40,34 +40,45 @@ class OrderProcessorUnico:
             return
         
         try:
-            # Carregar dados
-            df = pd.read_csv('bd_saida/digitar.csv', sep=';', encoding='utf-8-sig', dtype=str)
+            # Carregar dados (prioriza digitar.xlsx; mantém fallback para digitar.csv)
+            if os.path.exists('bd_saida/digitar.xlsx'):
+                df = pd.read_excel('bd_saida/digitar.xlsx', dtype=str)
+                arquivo_origem = 'digitar.xlsx'
+            elif os.path.exists('bd_saida/digitar.csv'):
+                df = pd.read_csv('bd_saida/digitar.csv', sep=';', encoding='utf-8-sig', dtype=str)
+                arquivo_origem = 'digitar.csv'
+            else:
+                raise FileNotFoundError("Arquivo 'bd_saida/digitar.xlsx' não encontrado.")
             
-            col_codigo = 'Código Produto'
-            if 'Código Produto' not in df.columns:
-                msg = "Coluna 'Código Produto' não encontrada na planilha 'digitar.csv'."
+            col_codigo = next((c for c in ['Código Produto', 'CODIGO_PRODUTO'] if c in df.columns), None)
+            if not col_codigo:
+                msg = f"Coluna 'Código Produto' não encontrada na planilha '{arquivo_origem}'."
                 if update_callback: update_callback({'error': msg})
                 else: print(msg)
                 return
             
-            if 'descricao' not in df.columns:
+            col_desc = next((c for c in ['Descrição', 'descricao', 'DESCRICAO'] if c in df.columns), None)
+            if not col_desc:
                 df['descricao'] = ''
+                col_desc = 'descricao'
 
             # Checks columns
-            if 'Código Empresa' not in df.columns:
-                msg = "Coluna 'Código Empresa' não encontrada na planilha 'digitar.csv'."
+            col_empresa = next((c for c in ['Código Empresa', 'CODIGO_EMPRESA'] if c in df.columns), None)
+            if not col_empresa:
+                msg = f"Coluna 'Código Empresa' não encontrada na planilha '{arquivo_origem}'."
                 if update_callback: update_callback({'error': msg})
                 else: print(msg)
                 return
 
-            if 'Pedir' not in df.columns:
-                msg = "Coluna 'Pedir' não encontrada na planilha 'digitar.csv'."
+            col_pedir = next((c for c in ['Pedir', 'Quantidade (CX)'] if c in df.columns), None)
+            if not col_pedir:
+                msg = f"Coluna 'Pedir' não encontrada na planilha '{arquivo_origem}'."
                 if update_callback: update_callback({'error': msg})
                 else: print(msg)
                 return
 
             # Converter para numérico e filtrar o que será pedido > 0
-            df['pedir_num'] = pd.to_numeric(df['Pedir'].astype(str).str.replace(',', '.'), errors='coerce').fillna(0)
+            df['pedir_num'] = pd.to_numeric(df[col_pedir].astype(str).str.replace(',', '.'), errors='coerce').fillna(0)
             valid_rows = df[df['pedir_num'] > 0]
             total_items = len(valid_rows)
 
@@ -100,8 +111,8 @@ class OrderProcessorUnico:
             pyautogui.press('enter') # exibe msg na tela que precisamos teclar enter
             time.sleep(0.5)
             
-            # na sequencia precisamos de 6 tab, para chegar na empresa de faturamento; digitar nesse campo 015
-            pyautogui.press('tab', presses=6, interval=0.05)
+            # na sequencia precisamos de 7 tab, para chegar na empresa de faturamento; digitar nesse campo 015
+            pyautogui.press('tab', presses=7, interval=0.05)
             time.sleep(0.2)
             pyautogui.write('015')
             time.sleep(0.2)
@@ -143,7 +154,7 @@ class OrderProcessorUnico:
                         time.sleep(0.5)
                     if update_callback: update_callback({'status': 'Processando'})
 
-                loja_id_raw = str(row.get('Código Empresa', '')).strip().replace('.0', '')
+                loja_id_raw = str(row.get(col_empresa, '')).strip().replace('.0', '')
                 loja_id = loja_id_raw.zfill(3) if loja_id_raw.isdigit() else loja_id_raw
                 qtd_val = row['pedir_num']
                 # formatar para tentar remover decimais inúteis
@@ -153,7 +164,7 @@ class OrderProcessorUnico:
                     qtd = str(qtd_val).replace('.', ',')
 
                 codigo = str(row.get(col_codigo, '')).strip().replace('.0', '')
-                descricao = str(row.get('descricao', "Sem descrição")).strip()
+                descricao = str(row.get(col_desc, "Sem descrição")).strip()
                 
                 if not codigo or str(codigo).lower() == 'nan':
                     continue
@@ -229,7 +240,7 @@ class OrderProcessorUnico:
                 pyautogui.alert(final_msg)
 
         except FileNotFoundError:
-            err = "Arquivo 'bd_saida/digitar.csv' não encontrado."
+            err = "Arquivo 'bd_saida/digitar.xlsx' (ou 'digitar.csv') não encontrado."
             if update_callback: update_callback({'error': err})
             else: print(f"Erro: {err}")
         except Exception as e:
