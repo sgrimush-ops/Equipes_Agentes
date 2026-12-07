@@ -13,5 +13,50 @@
     "termos_excluir": [],
     "modo": "fixo",
     "dias": 3
+  },
+  {
+    "ativo": true,
+    "descricao": "Vinhos em Bebidas com iniciais VH para apenas 2 dias",
+    "lojas": [
+      "*"
+    ],
+    "departamento": "BEBIDAS",
+    "prefixos": [
+      "VH"
+    ],
+    "termos_todos": [],
+    "termos_excluir": [],
+    "modo": "fixo",
+    "dias": 2
+  },
+  {
+    "ativo": true,
+    "descricao": "Todas as lojas - sardinha (2 dias fixos)",
+    "lojas": [
+      "*"
+    ],
+    "departamento": "MERCEARIA",
+    "prefixos": [
+      "SARDI"
+    ],
+    "termos_todos": [],
+    "termos_excluir": [],
+    "modo": "fixo",
+    "dias": 2
+  },
+  {
+    "ativo": true,
+    "descricao": "Todas as lojas - atum (2 dias fixos)",
+    "lojas": [
+      "*"
+    ],
+    "departamento": "MERCEARIA",
+    "prefixos": [
+      "ATUM"
+    ],
+    "termos_todos": [],
+    "termos_excluir": [],
+    "modo": "fixo",
+    "dias": 2
   }
 ]

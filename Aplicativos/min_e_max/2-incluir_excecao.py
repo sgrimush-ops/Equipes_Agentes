@@ -27,8 +27,8 @@ def extrair_termos_busca(descricao: str) -> list[str]:
 
 def parse_lojas(entrada_lojas: str) -> list[str]:
     """Converte entrada como '04,14' em ['4', '14'] ou ['*'] para todas."""
-    bruto = entrada_lojas.strip()
-    if not bruto or bruto in {'*', 'TODAS', 'TODOS'}:
+    bruto = entrada_lojas.strip().upper()
+    if not bruto or bruto in {'*', 'TODAS', 'TODOS', 'TODA', 'TODO'}:
         return ['*']
 
     lojas = []
@@ -44,13 +44,38 @@ def parse_lojas(entrada_lojas: str) -> list[str]:
     return lojas if lojas else ['*']
 
 
+def parse_prefixos(entrada_prefixos: str) -> list[str]:
+    """Converte entrada como 'VH, VIN' em ['VH', 'VIN'] sem duplicados."""
+    bruto = entrada_prefixos.strip()
+    if not bruto:
+        return []
+    prefixos = []
+    for parte in re.split(r'[,;\s]+', bruto):
+        item = normalizar_texto(parte)
+        if item and item not in prefixos:
+            prefixos.append(item)
+    return prefixos
+
+
 def solicitar_dados() -> dict:
-    """Solicita no terminal descrição, lojas e dias de segurança fixa."""
+    """Solicita no terminal descrição, departamento, prefixos, lojas e dias de segurança fixa."""
     while True:
         descricao_input = input("Qual a descrição da exceção? (ex: agua mineral 500ml): ").strip()
         if descricao_input:
             break
         print("A descrição não pode ficar vazia. Tente novamente.")
+
+    dept_input = input("Departamento específico? (Enter para todos, ex: BEBIDAS): ").strip()
+    departamento = normalizar_texto(dept_input) if dept_input else None
+
+    prefixos_input = input("Iniciais/prefixos obrigatórios? (Enter para nenhum, ex: VH): ").strip()
+    prefixos = parse_prefixos(prefixos_input)
+
+    if prefixos:
+        termos_input = input("Termos extras na descrição? (Enter para usar apenas os prefixos): ").strip()
+        termos_todos = extrair_termos_busca(termos_input) if termos_input else []
+    else:
+        termos_todos = extrair_termos_busca(descricao_input)
 
     lojas_input = input("Quais lojas estarão na exceção? (ex: 04,14 ou * para todas): ").strip()
     lojas = parse_lojas(lojas_input)
@@ -65,19 +90,20 @@ def solicitar_dados() -> dict:
         except ValueError:
             print("Valor inválido. Digite apenas um número inteiro (ex: 4).")
 
-    termos_todos = extrair_termos_busca(descricao_input)
     lojas_label = "Todas as lojas" if lojas == ['*'] else f"Loja(s) {', '.join(lojas)}"
 
-    return {
+    regra = {
         "ativo": True,
         "descricao": f"{lojas_label} - {descricao_input} ({dias} dias fixos)",
         "lojas": lojas,
-        "departamento": None,
+        "departamento": departamento,
+        "prefixos": prefixos,
         "termos_todos": termos_todos,
         "termos_excluir": [],
         "modo": "fixo",
         "dias": dias,
     }
+    return regra
 
 
 def incluir_excecao_no_json(nova_regra: dict, caminho_json: Path) -> list[dict]:

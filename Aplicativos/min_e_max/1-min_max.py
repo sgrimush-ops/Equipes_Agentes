@@ -117,6 +117,10 @@ def _aplicar_excecao_dias_seguranca(
             if _normalizar_texto_busca(dept_regra) != dept_norm:
                 continue
 
+        prefixos = regra.get('prefixos') or []
+        if prefixos and not any(desc_norm.startswith(_normalizar_texto_busca(p)) for p in prefixos):
+            continue
+
         termos_todos = regra.get('termos_todos') or []
         if not all(_normalizar_texto_busca(t) in desc_norm for t in termos_todos):
             continue

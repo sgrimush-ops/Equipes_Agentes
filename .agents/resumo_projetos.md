@@ -75,8 +75,9 @@ Este documento serve como referência rápida para o sistema de agentes sobre os
 
 ## 14. min_e_max
 * **Propósito:** Cálculo e parametrização de estoques mínimos e máximos da rede.
-* **Principais Arquivos:** `1-min_max.py`, `acao_ajustar_estoque.py`, `acao_preparar_manual_supply.py`.
+* **Principais Arquivos:** `1-min_max.py`, `2-incluir_excecao.py`, `excecoes_dias_seguranca.json`, `acao_ajustar_estoque.py`, `acao_preparar_manual_supply.py`, e subpasta `Redefinir_Capacidades/`.
 * **Funcionamento:** Lógica para garantir a fluidez do abastecimento baseando-se em vendas e coberturas.
+* **Exceções de Dias de Segurança (`excecoes_dias_seguranca.json` + `2-incluir_excecao.py`):** Suporta regras por `lojas` (`["*"]` para todas, aceitando `"todas"`/`"todos"` em minúsculas no `2-incluir_excecao.py`), `departamento`, `prefixos` (iniciais da descrição, ex.: `["VH"]`, `["SARDI"]`, `["ATUM"]`), `termos_todos` e `termos_excluir`.
 * **Regra Crítica (Min/Max):** As colunas de Min/Max no Consinco são **baseadas em CAIXAS** (unidade de embalagem), não em unidades avulsas. Ao comparar estoque disponível (em unidades) com Min/Max, SEMPRE converta para a mesma unidade multiplicando Min/Max pelo fator da embalagem (`EMBL_COMPRA`). Nunca compare unidades vs caixas diretamente.
 * **Filtro Multi-Lojas e Formatação:** Entrada de lojas suporta múltiplos formatos e zeros à esquerda (ex: `01, 02, 03`). A extração utiliza Regex numérico e deduplicação de inteiros, com filtragem via `.isin()`.
 * **Opção de Relatório Recomendada:** O padrão operacional foca em `[1] APENAS sugestões para AUMENTAR`, prevenindo rupturas imediatas de gôndola.
@@ -90,6 +91,14 @@ Este documento serve como referência rápida para o sistema de agentes sobre os
   - **3º Botão (Capacidade):** Abre diretamente a planilha `Aplicativos/min_e_max/capacidade.xlsx` no Excel.
   - **4º Botão (Handover GAM):** Dispara `Aplicativos/GAM/gam.py` em processo desacoplado (`DETACHED_PROCESS`) e fecha a janela do Painel de Apoio com encerramento limpo.
   - **Console Interativo Bidirecional:** Captura de prompts interativos com barra de envio de comandos ao stdin do processo em execução.
+
+## 16. min_e_max/Redefinir_Capacidades
+* **Propósito:** Submódulo complementar do `min_e_max` para reconstruir e ampliar a cobertura de `CAPACIDADE_GONDOLA` combinando média por porte de loja (`P`, `M`, `G`) com análise semântica via **ISMA GPU**.
+* **Principais Arquivos:** `gerar_capacidades.py`, `preencher_capacidade_isma.py`, `README.md`, `capacidade.xlsx`, `isma_matches_capacidade.xlsx`.
+* **Funcionamento:**
+  - `gerar_capacidades.py`: Lê `import_querys/query.parquet` e `min_e_max/capacidade.xlsx`, mantém apenas as 14 lojas de venda (exclui CDs `15, 16`), elimina produtos em `<= 3` lojas e preenche lacunas pela média do porte (`P=[1,4,5,7]` com `PP=1` `-20%`; `M=[8,13,14]`; `G=[2,3,6,11,12,17,18]` com `GG=3` `+10%`).
+  - `preencher_capacidade_isma.py`: Para produtos 100% vazios, pré-filtra candidatos por `(DEPARTAMENTO, GRAMAGEM, RANK, PALAVRA1)`, envia lotes ao **ISMA GPU** (`executor_ia.chamar_isma`) para validar equivalência real ao consumidor e copia capacidades loja a loja + média `P/M/G`, registrando auditoria em `isma_matches_capacidade.xlsx`.
+* **Compatibilidade:** A saída usa obrigatoriamente a coluna `EMPRESA` (junto com `CODIGO_PRODUTO` e `CAPACIDADE_GONDOLA`), pronta para substituir `Aplicativos/min_e_max/capacidade.xlsx` no `1-min_max.py`.
 
 ---
 > **Nota de Contexto:** Estes projetos seguem `rules.md` e `AGENTS.md` deste ecossistema (usam Pandas, SQLAlchemy, PostgreSQL, ReportLab, Parquet e automação via GAM).

@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 36,
-  "total_licoes": 28,
+  "total_execucoes": 74,
+  "total_licoes": 29,
   "licoes": [
     {
       "id": 1,
@@ -253,6 +253,15 @@
       "regra_aprendida": "Nos digitadores GAM (Supply e Unico), o campo comprador deve receber diretamente pyperclip.copy('SUPPLY') + Ctrl+A + Ctrl+V + Tab (sem dropdown e sem verificacao Ctrl+C). Na digitacao da loja do item, digitar diretamente f'{loja_id}-BAKLIZI' sem usar setas down/up.",
       "exemplo_errado": "pyautogui.write('S'); pyautogui.press('down') / pyautogui.write(loja_id); pyautogui.press('down'); pyautogui.press('up')",
       "exemplo_correto": "pyperclip.copy('SUPPLY'); pyautogui.hotkey('ctrl', 'a'); pyautogui.hotkey('ctrl', 'v'); pyautogui.press('tab') / pyautogui.write(f'{loja_id}-BAKLIZI')"
+    },
+    {
+      "id": 29,
+      "data": "2026-12-07 09:33:11",
+      "categoria": "python",
+      "erro_observado": "Ao gerar script Python completo, o modelo retornou um JSON estruturado ({title, sections:[{text:...}]}) em vez de codigo Python puro.",
+      "regra_aprendida": "Quando a categoria for python e houver --saida .py, retornar exclusivamente codigo Python executavel sem envelope JSON.",
+      "exemplo_errado": "{title: Script, sections: [{text: import os}]}",
+      "exemplo_correto": "import os"
     }
   ]
 }

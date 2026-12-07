@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `36`
-- **Total de Lições Ensinadas pela IA Online**: `28`
-- **Última Atualização**: `05/12/2026 09:45:12`
+- **Total de Tarefas Executadas pelo Ollama**: `74`
+- **Total de Lições Ensinadas pela IA Online**: `29`
+- **Última Atualização**: `07/12/2026 09:33:11`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -181,3 +181,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Nos digitadores GAM (Supply e Unico), o campo comprador deve receber diretamente pyperclip.copy('SUPPLY') + Ctrl+A + Ctrl+V + Tab (sem dropdown e sem verificacao Ctrl+C). Na digitacao da loja do item, digitar diretamente f'{loja_id}-BAKLIZI' sem usar setas down/up.**
 - ❌ **Como NÃO fazer**: `pyautogui.write('S'); pyautogui.press('down') / pyautogui.write(loja_id); pyautogui.press('down'); pyautogui.press('up')`
 - ✅ **Como FAZER**: `pyperclip.copy('SUPPLY'); pyautogui.hotkey('ctrl', 'a'); pyautogui.hotkey('ctrl', 'v'); pyautogui.press('tab') / pyautogui.write(f'{loja_id}-BAKLIZI')`
+
+### 📌 Lição #29 — Categoria: `PYTHON` (2026-12-07 09:33:11)
+- **Erro Identificado na Revisão**: Ao gerar script Python completo, o modelo retornou um JSON estruturado ({title, sections:[{text:...}]}) em vez de codigo Python puro.
+- **Regra Definitiva Aprendida**: **Quando a categoria for python e houver --saida .py, retornar exclusivamente codigo Python executavel sem envelope JSON.**
+- ❌ **Como NÃO fazer**: `{title: Script, sections: [{text: import os}]}`
+- ✅ **Como FAZER**: `import os`
