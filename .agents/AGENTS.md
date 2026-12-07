@@ -158,6 +158,9 @@ Ao criar ou refatorar scripts SQL focados no ERP Totvs Consinco (Banco Oracle), 
     - **Eliminação de CTEs Redundantes para Redução de Tamanho:** Em consultas complexas com `UNION ALL` de totais e múltiplas CTEs materializadas, evite camadas intermediárias que apenas reprojetam colunas ou dividem agregações da mesma fonte (como `CTE_VALORES_PRE` + `CTE_BASE`, `CTE_CLASSIFICADA_PRE` + `CTE_CLASSIFICADA` e `CTE_TOTAIS_VALORES` + `CTE_TOTAIS_PARCELAS`). Unificá-las em `CTE_BASE`, `CTE_CLASSIFICADA` e `CTE_TOTAIS` reduz mais de 1 KB do script, diminui scans em `CTE_CLASSIFICADA` e mantém o SQL abaixo de ~25,8 KB para prevenir erros do parser/buffer do Consinco (`ORA-00923` por truncamento ou `Erro nº: 0` sem mensagem na versão sem variáveis).
     - **Espelhamento Fiel com a Versão com Filtros (`consulta_acordos_verbas_data_mov_filtro.sql`):** Ao manter a variante sem variáveis, preserve integralmente as regras financeiras e de auditoria da versão com filtros (`VLRORIGINAL`, `GLOBAL_VLR_VENCIDO`, `GLOBAL_VLR_AVENCER`, `[Comercial]`, `ACRJBP` e `CTE_AUDIT_CANC`), alterando exclusivamente a substituição dos binds (`:DT1`/`:DT2` por `ADD_MONTHS(TRUNC(SYSDATE), -12) AND ADD_MONTHS(TRUNC(SYSDATE), 6)` e `:NR1` por `A.STATUS != 2`).
 
+28. **Formato Padrão Obrigatório de Data na Exibição (`DD-MM-YY`):**
+    Em toda exibição/projeção de colunas de data em consultas SQL do Totvs Consinco (como datas de emissão, movimentação, vencimento, última entrada, última venda ou alteração), utilize sempre o padrão **`TO_CHAR(..., 'DD-MM-YY')`** (ex: `TO_CHAR(TRUNC(NVL(PE.DTAULTMOVENTRADA, PE.DTAULTCOMPRA)), 'DD-MM-YY')`), mantendo a comparação de filtros e ordenações sobre o tipo `DATE` nativo no `WHERE` e `ORDER BY` quando necessário.
+
 ---
 
 # Regras para Automação de Interface Gráfica (GUI), OCR e PyInstaller no ERP Consinco
