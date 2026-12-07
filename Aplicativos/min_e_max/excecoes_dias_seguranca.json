@@ -1,12 +1,17 @@
 [
   {
     "ativo": true,
-    "descricao": "Loja 4 - Agua mineral de 500ml com 4 dias fixos de seguranca",
-    "lojas": ["4"],
+    "descricao": "Loja 4 - Agua mineral de 500ml com 3 dias fixos de seguranca",
+    "lojas": [
+      "3"
+    ],
     "departamento": "BEBIDAS",
-    "termos_todos": ["AGUA MINERAL", "500ML"],
+    "termos_todos": [
+      "AGUA MINERAL",
+      "500ML"
+    ],
     "termos_excluir": [],
     "modo": "fixo",
-    "dias": 4
+    "dias": 3
   }
 ]

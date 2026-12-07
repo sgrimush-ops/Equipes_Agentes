@@ -134,7 +134,7 @@ def _aplicar_excecao_dias_seguranca(
     return dias_seguranca_atual
 
 
-def calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_lookup, lojas_especiais_lookup=None, excecoes_dias_lookup=None):
+def calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_lookup, lojas_especiais_lookup=None, excecoes_dias_lookup=None, exposicao_ranking_lookup=None):
     """
     Função dedicada a calcular as novas propriedades de Estoque Mínimo e Máximo,
     respeitando regras padrão globais e regras individuais customizadas por loja (ex: Loja 14).
@@ -259,9 +259,15 @@ def calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_look
                 capacity = int(round((sum(caps) / len(caps)) * 1.25))
                 usa_semelhanca = True
 
-    # Regra 18: Para produtos Ranking C, considerar 80% da capacidade de gôndola (sobrepondo as outras regras)
-    if is_rank_c and capacity is not None and capacity > 0:
-        capacity = max(1, int(math.ceil(capacity * 0.80)))
+    # Regra 18 / Exposição por Ranking (exposicao_ranking.json): reduz capacidade de gôndola conforme o Ranking ABC
+    if capacity is not None and capacity > 0:
+        default_fator = 0.80 if is_rank_c else 1.0
+        if exposicao_ranking_lookup:
+            fator_exposicao = float(exposicao_ranking_lookup.get(rank_produto, default_fator))
+        else:
+            fator_exposicao = default_fator
+        if 0 < fator_exposicao < 1.0:
+            capacity = max(1, int(math.ceil(capacity * fator_exposicao)))
 
     pe_min = int(row.get('MINIMO_PONTO_EXTRA', 0))
     pe_max = int(row.get('MAXIMO_PONTO_EXTRA', 0))
@@ -844,6 +850,23 @@ def processar_calculos():
         except Exception as e:
             print(f"Erro ao carregar excecoes_dias_seguranca.json: {e}")
 
+    # Carregar exposicao_ranking.json para percentual de exposição de gôndola por Ranking ABC
+    exposicao_ranking_path = Path(__file__).parent / 'exposicao_ranking.json'
+    exposicao_ranking_lookup = {}
+    if exposicao_ranking_path.exists():
+        try:
+            with open(exposicao_ranking_path, 'r', encoding='utf-8') as f:
+                exposicao_ranking_lookup = json.load(f)
+            exposicao_ranking_lookup = {k.strip().upper(): float(v) for k, v in exposicao_ranking_lookup.items()}
+            print(f"Sucesso: {len(exposicao_ranking_lookup)} níveis de exposição por Ranking carregados de '{exposicao_ranking_path.name}'.")
+            resumo_exp = ", ".join(f"{k}: {v*100:.0f}%" for k, v in exposicao_ranking_lookup.items() if k in ['A+', 'A-', 'B+', 'B-', 'C+', 'C-'])
+            if resumo_exp:
+                print(f"  -> Exposição configurada: {resumo_exp}")
+        except Exception as e:
+            print(f"Erro ao carregar exposicao_ranking.json: {e}")
+    else:
+        print(f"[AVISO] Arquivo '{exposicao_ranking_path.name}' não encontrado. Usando padrão (A/B: 100%, C: 80%).")
+
     # Utilizar coluna RANK vinda diretamente do query.parquet (Regra 18)
     if 'RANK' in df.columns:
         rank_from_query = df['RANK'].astype(str).str.strip().str.upper()
@@ -866,7 +889,7 @@ def processar_calculos():
             'CAPACIDADE_GONDOLA_SUG',
         ]
     ] = df.apply(
-        lambda row: calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_lookup, lojas_especiais_lookup, excecoes_dias_lookup),
+        lambda row: calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_lookup, lojas_especiais_lookup, excecoes_dias_lookup, exposicao_ranking_lookup),
         axis=1,
     )
 

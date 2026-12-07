@@ -10,6 +10,10 @@ SELECT * FROM (
           AND A.CODGERALOPER = 1
           AND A.STATUSNF != 'C'
           AND A.NROEMPRESA IN (1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 17, 18)
+          AND (
+              NVL(TRIM(:LT3), '0') IN ('0', 'TODAS', '')
+              OR INSTR(',' || UPPER(REPLACE(TRIM(:LT3), ' ', '')) || ',', ',' || TO_CHAR(A.NROEMPRESA) || ',') > 0
+          )
         GROUP BY B.SEQPRODUTO
     ),
     ENTRADAS_CD AS (
@@ -73,6 +77,10 @@ SELECT * FROM (
           WHERE PE.SEQPRODUTO = P.SEQPRODUTO
             AND PE.STATUSCOMPRA = 'A'
             AND PE.NROEMPRESA IN (1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 17, 18)
+            AND (
+                NVL(TRIM(:LT3), '0') IN ('0', 'TODAS', '')
+                OR INSTR(',' || UPPER(REPLACE(TRIM(:LT3), ' ', '')) || ',', ',' || TO_CHAR(PE.NROEMPRESA) || ',') > 0
+            )
       )
       AND INSTR(UPPER(NVL(:LT1, 'L,M,C,I')), UPPER(FD.FORMAABASTECIMENTO)) > 0
       AND (
@@ -84,4 +92,4 @@ SELECT * FROM (
           )
       )
 )
-ORDER BY DESC_PRODUTO ASC
+ORDER BY DEPARTAMENTO ASC, COMPRADOR ASC, DESC_PRODUTO ASC

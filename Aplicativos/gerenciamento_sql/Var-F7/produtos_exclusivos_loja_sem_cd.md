@@ -17,6 +17,10 @@ SELECT * FROM (
           AND A.CODGERALOPER = 1
           AND A.STATUSNF != 'C'
           AND A.NROEMPRESA IN (1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 17, 18)
+          AND (
+              NVL(TRIM(:LT3), '0') IN ('0', 'TODAS', '')
+              OR INSTR(',' || UPPER(REPLACE(TRIM(:LT3), ' ', '')) || ',', ',' || TO_CHAR(A.NROEMPRESA) || ',') > 0
+          )
         GROUP BY B.SEQPRODUTO
     ),
     ENTRADAS_CD AS (
@@ -80,6 +84,10 @@ SELECT * FROM (
           WHERE PE.SEQPRODUTO = P.SEQPRODUTO
             AND PE.STATUSCOMPRA = 'A'
             AND PE.NROEMPRESA IN (1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 17, 18)
+            AND (
+                NVL(TRIM(:LT3), '0') IN ('0', 'TODAS', '')
+                OR INSTR(',' || UPPER(REPLACE(TRIM(:LT3), ' ', '')) || ',', ',' || TO_CHAR(PE.NROEMPRESA) || ',') > 0
+            )
       )
       AND INSTR(UPPER(NVL(:LT1, 'L,M,C,I')), UPPER(FD.FORMAABASTECIMENTO)) > 0
       AND (
@@ -91,7 +99,7 @@ SELECT * FROM (
           )
       )
 )
-ORDER BY DESC_PRODUTO ASC
+ORDER BY DEPARTAMENTO ASC, COMPRADOR ASC, DESC_PRODUTO ASC
 ```
 
 ## 3. Variáveis para cadastrar em `Var - F7`
@@ -120,6 +128,12 @@ ORDER BY DESC_PRODUTO ASC
 - **Descrição**: Selecione o Comprador
 - **Valor padrão**: `0 - TODOS`
 
+### Filtro 5: Lojas
+- **Variável**: `LT3`
+- **Tipo**: Literal
+- **Descrição**: Lojas (Ex: 1,2,5 ou 0=Todas)
+- **Valor padrão**: `0`
+
 ## 4. SQL da Lista LS2 (Compradores)
 
 ```sql
@@ -135,5 +149,6 @@ SELECT '0 - TODOS' FROM DUAL UNION ALL SELECT SEQCOMPRADOR || ' - ' || COMPRADOR
    - **`NR1`** (Numérico): valor padrão `180`.
    - **`LT1`** (Literal): valor padrão `L,M,C,I`.
    - **`LT2`** (Literal): valor padrão `PERECIVEIS` (ou digite múltiplos termos separados por vírgula como `PERECIVEIS, FLV, ACOUGUE` ou `0` para desativar).
+   - **`LT3`** (Literal): valor padrão `0` (ou digite os códigos das lojas separados por vírgula como `1, 5, 12`; `0` ou `TODAS` traz todas as lojas).
    - **`LS2`** (Lista): cole o SQL da lista acima no campo de instrução da variável.
 5. Pressione **Ok** e depois **Executar (F8)**.
