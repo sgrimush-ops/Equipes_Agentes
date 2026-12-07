@@ -7,6 +7,14 @@
     "min_dias_seguranca_floor": 1,
     "pct_diferenca_alvo": 0.40
   },
+  "2": {
+    "descricao": "Loja 2 em reforma - reducao preventiva de estoque sem risco de ruptura",
+    "min_piso_unitario": 4,
+    "max_piso_unitario": 8,
+    "reducao_dias_seguranca": 1,
+    "min_dias_seguranca_floor": 1,
+    "pct_diferenca_alvo": 0.40
+  },
   "4": {
     "descricao": "Loja 4 em reforma - reducao preventiva de estoque sem risco de ruptura",
     "min_piso_unitario": 3,
