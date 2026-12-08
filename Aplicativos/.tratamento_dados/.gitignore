@@ -1,0 +1,4 @@
+# Ignorar arquivos de dados e planilhas geradas nesta pasta
+*
+!.gitignore
+!padrao.md
