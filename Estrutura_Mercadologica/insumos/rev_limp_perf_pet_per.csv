@@ -1,0 +1,15 @@
+**Revisão de categorias e subcategorias — departamentos 4, 5, 6 e 8**
+
+A lista de embalagens informada serve para calibrar as subcategorias, mas não traz os Grupos e Subgrupos vigentes. Sem a hierarquia atual, não é possível gerar as linhas de cinco colunas preservando o cadastro.
+
+**Dados necessários**
+
+Para concluir a revisão de 4 - LIMPEZA, 5 - PERFUMARIA, 6 - PET CARE e 8 - PERECÍVEIS, envie a hierarquia vigente e a base de vendas usada no cruzamento.
+
+- Cadastro atual dos quatro departamentos, com as colunas DEPARTAMENTO, GRUPO, SUBGRUPO, CATEGORIA e SUBCATEGORIA.
+
+- Arquivo query.parquet ou extrato equivalente dos últimos 90 dias, com SKU, descrição, embalagem e uma chave que permita vincular cada item ao cadastro vigente.
+
+**Limite da revisão**
+
+As embalagens e contagens foram fornecidas na mensagem e não foram verificadas diretamente no parquet. Nenhuma linha foi gerada para evitar inventar vínculos ou alterar Departamentos, Grupos e Subgrupos.

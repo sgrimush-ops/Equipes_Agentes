@@ -1,0 +1,23 @@
+**Revisão de categorias — Mercearia Commodities e Mercearia Complementar**
+
+As faixas de embalagem informadas servem para calibrar as subcategorias, mas não comprovam quais combinações de categoria e embalagem foram vendidas em cada subgrupo. Sem a hierarquia vigente e os registros por SKU, não é possível gerar as 180 a 200 linhas preservando os níveis atuais e evitando combinações não observadas.
+
+**O que os dados fornecidos permitem revisar**
+
+A análise se limita aos resumos de embalagem da mensagem. O query.parquet não foi consultado. As contagens agregadas não mostram, por exemplo, quais cortes de massa foram vendidos em pacotes de 400 g ou 500 g dentro de cada subgrupo.
+
+- Massas: manter os sete subgrupos informados, usar o corte como categoria e vincular cada embalagem somente ao corte e subgrupo em que houver venda registrada.
+
+- Matinais e cereais: distinguir a apresentação cartonada da apresentação em pó e confirmar multipacks pela quantidade de unidades da embalagem.
+
+- Sobremesas, conservas, temperos e sazonal alimentar: tratar as gramagens citadas como exemplos, não como lista completa de embalagens vendidas.
+
+**Dados necessários para concluir o CSV**
+
+Envie o query.parquet com os registros dos últimos 90 dias e a hierarquia vigente dos dois departamentos, caso ela não esteja no próprio arquivo. Um extrato com uma linha por SKU vendido no período também atende, desde que contenha os vínculos e atributos abaixo.
+
+- Hierarquia atual: nomes e códigos de departamento, grupo e subgrupo, com as categorias e subcategorias atuais para comparação.
+
+- Para cada SKU vendido: código, descrição, vínculo com a hierarquia e apresentação comercial — tipo de embalagem, peso ou volume, unidade de medida e quantidade de unidades, quando aplicável.
+
+- A quantidade final de linhas deve refletir as combinações distintas comprovadas pelos registros. A faixa de 180 a 200 linhas é uma referência, não uma meta a preencher com combinações presumidas.

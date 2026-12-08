@@ -525,7 +525,7 @@ class PainelApoioApp:
             return
 
         try:
-            self.current_process.stdin.write(f"{texto}\n")
+            self.current_process.stdin.write(f"{texto}\n".encode("utf-8"))
             self.current_process.stdin.flush()
             self.log(f">>> Resposta enviada ao terminal: {texto}", "INFO")
             self.entry_terminal.delete(0, tk.END)
@@ -936,8 +936,9 @@ class PainelApoioApp:
         """Worker em thread que alimenta a fila de mensagens e gerencia a comunicação bidirecional com o processo."""
         cwd_dir = script_path.parent
         env = os.environ.copy()
-        # Força stdout não bufferizado para os prints saírem em tempo real
+        # Força stdout não bufferizado e UTF-8 para os prints saírem em tempo real sem erro de encoding
         env["PYTHONUNBUFFERED"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
 
         cmd = [sys.executable, "-u", str(script_path)]
         start_time = time.time()

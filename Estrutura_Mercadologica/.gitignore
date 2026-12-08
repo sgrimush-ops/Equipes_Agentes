@@ -1,0 +1,23 @@
+# Arquivos temporários do Excel / Office
+~$*.xlsx
+~$*.xlsm
+~$*.xls
+*.tmp
+*.bak
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Dados brutos pesados e logs locais
+*.parquet
+*.log
+*.jsonl
+
+# Sistema Operacional
+.DS_Store
+Thumbs.db
+desktop.ini
