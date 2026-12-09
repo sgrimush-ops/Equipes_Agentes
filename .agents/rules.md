@@ -82,7 +82,7 @@ Este documento contém as regras obrigatórias para a criação e manutenção d
 
 Este módulo possui regras estruturais fixas para garantir a integridade das métricas operacionais perante a diretoria.
 
-- **Fluxo de Dados (query.parquet):** Jamais altere o mapeamento das colunas `QUANTIDADE_DISPONIVEL`, `EMBL_COMPRA`, `EMBL_TRANSFERENCIA` e `STATUS_COMPRA`.
+- **Fluxo de Dados (abase.parquet):** Jamais altere o mapeamento das colunas `QUANTIDADE_DISPONIVEL`, `EMBL_COMPRA`, `EMBL_TRANSFERENCIA` e `STATUS_COMPRA`.
 - **Saneamento Técnico:** Obrigatoriamente aplique `.str.replace(',', '.')` e `pd.to_numeric` em todas as colunas de estoque e volume antes de qualquer cálculo.
 - **Lógica de Mix Ativo:** 
     - A métrica "Mix Ativo (Produtos)" deve ser sempre a contagem de **SKUs únicos** (União CD 15 + Lojas) por comprador. 

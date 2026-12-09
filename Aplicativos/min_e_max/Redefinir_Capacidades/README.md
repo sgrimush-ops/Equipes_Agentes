@@ -1,6 +1,6 @@
 # Redefinir_Capacidades — Preenchimento Inteligente de Capacidade de Gôndola
 
-Módulo responsável por reconstruir e ampliar a cobertura de `CAPACIDADE_GONDOLA` a partir de `query.parquet` e da base atual de `min_e_max/capacidade.xlsx`, combinando **regras de porte de loja (P/M/G)** com **análise semântica via ISMA GPU** para herança de capacidade entre produtos equivalentes.
+Módulo responsável por reconstruir e ampliar a cobertura de `CAPACIDADE_GONDOLA` a partir de `abase.parquet` e da base atual de `min_e_max/capacidade.xlsx`, combinando **regras de porte de loja (P/M/G)** com **análise semântica via ISMA GPU** para herança de capacidade entre produtos equivalentes.
 
 ---
 
@@ -8,7 +8,7 @@ Módulo responsável por reconstruir e ampliar a cobertura de `CAPACIDADE_GONDOL
 
 | Arquivo | Função |
 |---|---|
-| `gerar_capacidades.py` | **Etapa 1:** Lê `import_querys/query.parquet` + `min_e_max/capacidade.xlsx` (+ `info.xlsx` se existir), filtra apenas as 14 lojas de venda, elimina produtos em `<= 3` lojas, preenche lacunas por média de porte (`P/M/G`, com `PP -20%` e `GG +10%`) e gera `capacidade.xlsx` com coluna `EMPRESA`. |
+| `gerar_capacidades.py` | **Etapa 1:** Lê `import_querys/abase.parquet` + `min_e_max/capacidade.xlsx` (+ `info.xlsx` se existir), filtra apenas as 14 lojas de venda, elimina produtos em `<= 3` lojas, preenche lacunas por média de porte (`P/M/G`, com `PP -20%` e `GG +10%`) e gera `capacidade.xlsx` com coluna `EMPRESA`. |
 | `preencher_capacidade_isma.py` | **Etapa 2:** Identifica produtos 100% vazios, pré-filtra candidatos pelo mesmo `DEPARTAMENTO` + `GRAMAGEM` + `RANK` + `PALAVRA1`, consulta o **ISMA GPU** em lotes para aprovar apenas equivalências reais ao consumidor e copia capacidades **loja a loja** (+ média `P/M/G` nas lacunas restantes). |
 | `capacidade.xlsx` | Planilha final gerada (compatível diretamente com `Aplicativos/min_e_max/1-min_max.py`). |
 | `isma_matches_capacidade.xlsx` | Log de auditoria com duas abas: `Matches` (produto vazio, referência escolhida e motivo do ISMA) e `Copias por loja`. |

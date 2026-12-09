@@ -46,7 +46,7 @@ Este documento serve como referência rápida para o sistema de agentes sobre os
 ## 7. ruptura
 * **Propósito:** Análise de rupturas e geração inteligente de Dashboards Dinâmicos baseados no Mix ativo das filiais.
 * **Principais Arquivos:** `rp.py` (Execução Principal), `gerar_dashboard_comprador.py`.
-* **Funcionamento:** Lê a tabela `query.parquet`. Classifica a "Culpa" da ruptura entre [CD] vs [Loja]. Consolida métricas em um painel HTML **No-Server (<10MB)**, interativo e autossuficiente (JSON embutido), com filtros dinâmicos via JavaScript (Loja e Comprador) e geração automática de **snapshots históricos** diários para rastreabilidade de performance.
+* **Funcionamento:** Lê a tabela `abase.parquet`. Classifica a "Culpa" da ruptura entre [CD] vs [Loja]. Consolida métricas em um painel HTML **No-Server (<10MB)**, interativo e autossuficiente (JSON embutido), com filtros dinâmicos via JavaScript (Loja e Comprador) e geração automática de **snapshots históricos** diários para rastreabilidade de performance.
 
 ## 8. import_querys (Pipeline de Dados e Sincronização)
 * **Propósito:** Núcleo de ingestão e sincronização de dados mestres (EAN, DUN, Estoque, Venda) com Google Sheets e AppSheet.
@@ -96,7 +96,7 @@ Este documento serve como referência rápida para o sistema de agentes sobre os
 * **Propósito:** Submódulo complementar do `min_e_max` para reconstruir e ampliar a cobertura de `CAPACIDADE_GONDOLA` combinando média por porte de loja (`P`, `M`, `G`) com análise semântica via **ISMA GPU**.
 * **Principais Arquivos:** `gerar_capacidades.py`, `preencher_capacidade_isma.py`, `README.md`, `capacidade.xlsx`, `isma_matches_capacidade.xlsx`.
 * **Funcionamento:**
-  - `gerar_capacidades.py`: Lê `import_querys/query.parquet` e `min_e_max/capacidade.xlsx`, mantém apenas as 14 lojas de venda (exclui CDs `15, 16`), elimina produtos em `<= 3` lojas e preenche lacunas pela média do porte (`P=[1,4,5,7]` com `PP=1` `-20%`; `M=[8,13,14]`; `G=[2,3,6,11,12,17,18]` com `GG=3` `+10%`).
+  - `gerar_capacidades.py`: Lê `import_querys/abase.parquet` e `min_e_max/capacidade.xlsx`, mantém apenas as 14 lojas de venda (exclui CDs `15, 16`), elimina produtos em `<= 3` lojas e preenche lacunas pela média do porte (`P=[1,4,5,7]` com `PP=1` `-20%`; `M=[8,13,14]`; `G=[2,3,6,11,12,17,18]` com `GG=3` `+10%`).
   - `preencher_capacidade_isma.py`: Para produtos 100% vazios, pré-filtra candidatos por `(DEPARTAMENTO, GRAMAGEM, RANK, PALAVRA1)`, envia lotes ao **ISMA GPU** (`executor_ia.chamar_isma`) para validar equivalência real ao consumidor e copia capacidades loja a loja + média `P/M/G`, registrando auditoria em `isma_matches_capacidade.xlsx`.
 * **Compatibilidade:** A saída usa obrigatoriamente a coluna `EMPRESA` (junto com `CODIGO_PRODUTO` e `CAPACIDADE_GONDOLA`), pronta para substituir `Aplicativos/min_e_max/capacidade.xlsx` no `1-min_max.py`.
 

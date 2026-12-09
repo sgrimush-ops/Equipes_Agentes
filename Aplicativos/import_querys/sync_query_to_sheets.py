@@ -103,7 +103,7 @@ def sync_all_to_sheets() -> None:
     SHEET_TAB_EANDUN = os.getenv('APPSHEET_TABLE_EAN_DUN', 'EAN_DUN') # Default para EAN_DUN
     
     # Arquivos parquet
-    parquet_query = os.path.join(current_dir, 'query.parquet')
+    parquet_query = os.path.join(current_dir, 'abase.parquet')
     parquet_ean_dun = os.path.join(current_dir, 'ean_dun.parquet')
 
     # 3. Conectar ao Google Sheets

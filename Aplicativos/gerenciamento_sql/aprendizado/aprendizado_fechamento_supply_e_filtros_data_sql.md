@@ -12,7 +12,7 @@ Durante a operação do módulo de campanhas e da consulta de histórico de pedi
 
 ### 1. Persistência em Lote de Matriz Multilojas do Supply
 - **Assinatura vs Payload:** No Web App moderno, o usuário visualiza todos os produtos da campanha lado a lado e digita as caixas de todas as 14 lojas em um único grid interativo.
-- **Padrão de Fechamento em Lote:** É mandatório criar funções especializadas para processamento em lote (`salvar_fechamento_supply_lote`), agrupando os registros por `item_id`, calculando as caixas de transferência (`cx_transf`), multiplicando pela embalagem (`embalagem_transferencia`), apurando o estoque em tempo real do CD15 (`QUANTIDADE_DISPONIVEL` do `query.parquet`) e gerando/limpando pendências em `campanha_devolutivas` antes de transicionar o status da campanha para `FINALIZADA` ou `PENDENCIA_COMPRAS`.
+- **Padrão de Fechamento em Lote:** É mandatório criar funções especializadas para processamento em lote (`salvar_fechamento_supply_lote`), agrupando os registros por `item_id`, calculando as caixas de transferência (`cx_transf`), multiplicando pela embalagem (`embalagem_transferencia`), apurando o estoque em tempo real do CD15 (`QUANTIDADE_DISPONIVEL` do `abase.parquet`) e gerando/limpando pendências em `campanha_devolutivas` antes de transicionar o status da campanha para `FINALIZADA` ou `PENDENCIA_COMPRAS`.
 
 ### 2. A Armadilha Lexicográfica de Strings ISO com `'T'` em SQL
 - **Problema de Comparação Textual:** Quando colunas de data/hora são gravadas como texto no formato ISO 8601 (ex: `'2026-10-05T11:46:00'`) ou timestamps com timezone, uma cláusula SQL do tipo:

@@ -189,8 +189,8 @@ class AcaoPrepararDados(BaseAction):
             
             df_final['Pedir'] = df_final['Pedir'].apply(arredondar_customizado)
 
-            # Tenta carregar query.parquet para obter informações extras e o estoque da loja 15 (CD)
-            parquet_path = Path('c:/Users/usr/Downloads/Equipes_Agentes/Aplicativos/import_querys/query.parquet')
+            # Tenta carregar abase.parquet para obter informações extras e o estoque da loja 15 (CD)
+            parquet_path = Path('c:/Users/usr/Downloads/Equipes_Agentes/Aplicativos/import_querys/abase.parquet')
             estoque_loja15 = {}
             df_pq = None
             if parquet_path.exists():
@@ -207,7 +207,7 @@ class AcaoPrepararDados(BaseAction):
                         estoque_loja15[int(float(prod))] = est_val if est_val > 0 else 0.0
                 except Exception as e:
                     if update_callback:
-                        update_callback({'log': f"Aviso: erro ao ler query.parquet: {e}"})
+                        update_callback({'log': f"Aviso: erro ao ler abase.parquet: {e}"})
 
             # Adicionar Estq_CD_cx
             def calcular_estq_cd(row):
@@ -220,8 +220,8 @@ class AcaoPrepararDados(BaseAction):
 
             df_final['Estq_CD_cx'] = df_final.apply(calcular_estq_cd, axis=1)
 
-            # Trazer outras colunas de query.parquet se possível por mesclagem
-            # Colunas originais em query.parquet: 
+            # Trazer outras colunas de abase.parquet se possível por mesclagem
+            # Colunas originais em abase.parquet: 
             # DEPARTAMENTO, COMPRADOR, STATUS_COMPRA, QUANTIDADE_DISPONIVEL, QTD_PEND_PEDCOMPRA, QTD_VENDIDA, QUANTIDADE_ESTOQUE_MINIMO, QUANTIDADE_ESTOQUE_MAXIMO, DATA_CADASTRO_PRODUTO
             colunas_extras = [
                 'DEPARTAMENTO', 'COMPRADOR', 'STATUS_COMPRA', 'QUANTIDADE_DISPONIVEL', 
@@ -251,7 +251,7 @@ class AcaoPrepararDados(BaseAction):
                     df_final = df_merged
                 except Exception as e:
                     if update_callback:
-                        update_callback({'log': f"Aviso: erro ao mesclar com query.parquet: {e}"})
+                        update_callback({'log': f"Aviso: erro ao mesclar com abase.parquet: {e}"})
 
             # Garantir a existência de todas as colunas
             for col in colunas_extras:

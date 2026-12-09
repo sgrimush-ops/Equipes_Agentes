@@ -122,7 +122,7 @@ def main():
     s_cell = ws_res.cell(
         2, 1,
         "Hierarquia de 5 níveis (Departamento > Grupo > Subgrupo > Categoria > Subcategoria) | "
-        "Padrão ABRAS / Nielsen CDT / GS1 calibrado pelo histórico real de 90 dias (query.parquet)"
+        "Padrão ABRAS / Nielsen CDT / GS1 calibrado pelo histórico real de 90 dias (abase.parquet)"
     )
     s_cell.font = Font(name="Calibri", size=10, italic=True, color="1F4E78")
     s_cell.fill = sub_fill

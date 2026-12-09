@@ -69,7 +69,7 @@ def copiar_aba(wb_orig, nome_orig, wb_dest, nome_dest):
 def main():
     coletadas = []
     coletadas.extend(extrair_de_arquivo(SCRATCH / "rev_bebidas.csv"))
-    # Chopes reais do query.parquet dentro de CERVEJAS
+    # Chopes reais do abase.parquet dentro de CERVEJAS
     coletadas.extend([
         ["1 - BEBIDAS", "BEBIDAS ALCOÓLICAS", "CERVEJAS", "CHOPE CLARO E ESCURO", "LATA 473 ML"],
         ["1 - BEBIDAS", "BEBIDAS ALCOÓLICAS", "CERVEJAS", "CHOPE CLARO E ESCURO", "PET 1 L / 1,5 L"],

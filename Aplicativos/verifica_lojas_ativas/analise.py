@@ -6,10 +6,10 @@ BASE_DIR = r"c:\Users\usr\Downloads\Equipes_Agentes\Aplicativos"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 def encontrar_query_parquet():
-    # Busca o arquivo query.parquet dentro da pasta Aplicativos
-    arquivos = glob.glob(os.path.join(BASE_DIR, "**", "query.parquet"), recursive=True)
+    # Busca o arquivo abase.parquet dentro da pasta Aplicativos
+    arquivos = glob.glob(os.path.join(BASE_DIR, "**", "abase.parquet"), recursive=True)
     if not arquivos:
-        print("Erro: query.parquet não encontrado.")
+        print("Erro: abase.parquet não encontrado.")
         return None
     
     # Se houver mais de um, pega o mais recém modificado
@@ -38,7 +38,7 @@ def rodar_analise():
     # Filtrar apenas os produtos que possuem alguma loja
     df_validos = df.dropna(subset=[col_prod, col_emp]).copy()
     
-    # Lojas Ativas - Como o query.parquet (do Varejo) geralmente contém
+    # Lojas Ativas - Como o abase.parquet (do Varejo) geralmente contém
     # os estoques/informações de produtos que ESTÃO na loja. 
     # Assumimos que existir na base = "ativo na loja", ou buscamos um status 'A'
     col_status = next((c for c in df.columns if 'status' in c.lower()), None)

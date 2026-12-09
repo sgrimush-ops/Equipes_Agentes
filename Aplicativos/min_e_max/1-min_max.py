@@ -10,11 +10,11 @@ import pandas as pd
 # Função para converter arquivo intermediário para Excel
 def converter_para_csv(arquivo_parquet=None):
     """
-    Lê o arquivo query.parquet e exporta ajustepp.xlsx, sem recalcular mínimos/máximos.
+    Lê o arquivo abase.parquet e exporta ajustepp.xlsx, sem recalcular mínimos/máximos.
     """
     if arquivo_parquet is None:
-        p1 = Path(__file__).parent.parent / 'import_querys' / 'query.parquet'
-        p2 = Path(__file__).parent.parent / 'query.parquet'
+        p1 = Path(__file__).parent.parent / 'import_querys' / 'abase.parquet'
+        p2 = Path(__file__).parent.parent / 'abase.parquet'
         arquivo_parquet = p1 if p1.exists() else p2
     else:
         arquivo_parquet = Path(arquivo_parquet)
@@ -625,7 +625,7 @@ def obter_itens_diferenca_embalagem(df, dias_relatorio=90):
 
 def processar_calculos():
     # Caminho corporativo centralizado
-    arquivo_query = Path(__file__).parent.parent / 'import_querys' / 'query.parquet'
+    arquivo_query = Path(__file__).parent.parent / 'import_querys' / 'abase.parquet'
     
     if not arquivo_query.exists():
         print(f"Erro fatal: Não foi encontrado o arquivo fonte de dados no caminho corporativo: {arquivo_query}")
@@ -683,7 +683,7 @@ def processar_calculos():
         df = df.drop(columns=['CODIGO_EMPRESA_INT'])
         print(f"=> Total de registros carregados para a(s) Loja(s) {lojas_str}: {len(df)} linhas.")
         if df.empty:
-            print(f"[ERRO] Não foram encontrados registros para a(s) Loja(s) {lojas_str} no arquivo query.parquet.")
+            print(f"[ERRO] Não foram encontrados registros para a(s) Loja(s) {lojas_str} no arquivo abase.parquet.")
             return
     else:
         print("\n=> Processando todas as lojas da rede (exceto CDs)...")
@@ -763,7 +763,7 @@ def processar_calculos():
     # Salva uma cópia da base antes de somar os pontos extras para avaliar a divergência de embalagem real
     df_original = df.copy()
 
-    # Utilizar ponto extra (campanha) originado nativamente da extração do banco (query.parquet)
+    # Utilizar ponto extra (campanha) originado nativamente da extração do banco (abase.parquet)
     df['QUANTIDADE_ESTOQUE_MINIMO'] = _to_numeric(df['QUANTIDADE_ESTOQUE_MINIMO']).fillna(0).astype(int)
     df['QUANTIDADE_ESTOQUE_MAXIMO'] = _to_numeric(df['QUANTIDADE_ESTOQUE_MAXIMO']).fillna(0).astype(int)
     
@@ -871,7 +871,7 @@ def processar_calculos():
     else:
         print(f"[AVISO] Arquivo '{exposicao_ranking_path.name}' não encontrado. Usando padrão (A/B: 100%, C: 80%).")
 
-    # Utilizar coluna RANK vinda diretamente do query.parquet (Regra 18)
+    # Utilizar coluna RANK vinda diretamente do abase.parquet (Regra 18)
     if 'RANK' in df.columns:
         rank_from_query = df['RANK'].astype(str).str.strip().str.upper()
         df['RANK'] = rank_from_query.where(
@@ -1120,7 +1120,7 @@ def processar_calculos():
     else:
         print("=> Nenhum item com divergência de embalagem pendente encontrado na base.")
 
-    # Adiciona a coluna RANK utilizando os dados nativos do query.parquet (df_original / df_resultado)
+    # Adiciona a coluna RANK utilizando os dados nativos do abase.parquet (df_original / df_resultado)
     if 'CODIGO_PRODUTO' in df_export.columns:
         rank_lookup = {}
         for df_fonte in [df_original, df_resultado]:

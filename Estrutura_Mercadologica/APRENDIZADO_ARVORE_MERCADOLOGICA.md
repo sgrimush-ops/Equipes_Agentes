@@ -23,7 +23,7 @@ Toda a árvore segue uma lógica estrita do **macro (gestão comercial/loja)** p
 
 ### 2.2. Simetria em `1 - BEBIDAS` e Calibragem por Embalagem Real
 - **Simetria de Grupos:** Se existe `BEBIDAS NÃO ALCOÓLICAS`, deve existir obrigatoriamente `BEBIDAS ALCOÓLICAS` no mesmo nível (Nível 2), agrupando Cervejas, Chopes, Vinhos/Espumantes, Destilados e Bebidas Mistas Prontas (RTD). Cervejas e drinks zero álcool ficam em `BEBIDAS NÃO ALCOÓLICAS`.
-- **Proibição de Faixas Genéricas que Misturam Públicos:** Em vez de faixas genéricas como *"acima de 350 ml"* (que misturam 600 ml individual, 2 L familiar e 3 L festa na mesma vala comum), as subcategorias foram calibradas pelo histórico real de 90 dias (`query.parquet`, 7.795 SKUs):
+- **Proibição de Faixas Genéricas que Misturam Públicos:** Em vez de faixas genéricas como *"acima de 350 ml"* (que misturam 600 ml individual, 2 L familiar e 3 L festa na mesma vala comum), as subcategorias foram calibradas pelo histórico real de 90 dias (`abase.parquet`, 7.795 SKUs):
   - **Refrigerantes:** `MINI 200 ML / 220 ML`, `LATA 350 ML`, `PET 600 ML`, `PET 1 L / 1,5 L`, `PET 2 L`, `PET 3 L`.
   - **Cervejas:** `LATA 269 ML`, `LATA 350 ML`, `LATÃO 473 ML`, `LONG NECK 330 ML`, `LONG NECK 355 ML`, `LITRINHO 300 ML`, `GARRAFA 600 ML`, `LITRÃO 1 L`.
   - **Águas:** `CAIXA 200 ML`, `LATA 350 ML`, `GARRAFA 350 ML / 500 ML`, `GARRAFA 1 L / 1,5 L`, `GARRAFA 2 L`, `GALÃO 5 L`, `GALÃO 20 L`.
@@ -53,8 +53,8 @@ Toda a árvore segue uma lógica estrita do **macro (gestão comercial/loja)** p
 
 | Arquivo | Descrição |
 | :--- | :--- |
-| `Estrutura Mercadológica.4.0.xlsx` | **Versão final para apresentação**, com 3 abas: `Resumo Gerencial` (escopo de negócio e contagens), `Árvore Mercadológica` (726 linhas) e `Produtos Classificados` (7.795 SKUs do `query.parquet` direcionados às novas subcategorias). |
-| `Estrutura Mercadológica.3.0.xlsx` | Versão intermediária gerada durante a calibragem com o `query.parquet`. |
+| `Estrutura Mercadológica.4.0.xlsx` | **Versão final para apresentação**, com 3 abas: `Resumo Gerencial` (escopo de negócio e contagens), `Árvore Mercadológica` (726 linhas) e `Produtos Classificados` (7.795 SKUs do `abase.parquet` direcionados às novas subcategorias). |
+| `Estrutura Mercadológica.3.0.xlsx` | Versão intermediária gerada durante a calibragem com o `abase.parquet`. |
 | `Estrutura Mercadológica.2.0.xlsx` | Planilha original de referência (`Sheet1` e `Sheet2`). |
 | `insumos/` | Arquivos CSV gerados pelo motor **ISMA GPU** (`gpt-6.2-sol`) e scripts Python de consolidação/atualização (`gerar_planilha_final.py`, `atualizar_resumo_40.py`, `gerar_aba_produtos_40.py`). |
 | `.gitignore` | Regras para ignorar temporários do Excel (`~$*.xlsx`), caches Python e arquivos `.parquet`/logs pesados. |
@@ -64,15 +64,15 @@ Toda a árvore segue uma lógica estrita do **macro (gestão comercial/loja)** p
 ## 4. Como Evoluir ou Revisar via ISMA GPU
 
 Sempre que novos SKUs ou categorias surgirem no ERP:
-1. Extraia as descrições e volumes reais de venda (ex.: via `query.parquet`).
+1. Extraia as descrições e volumes reais de venda (ex.: via `abase.parquet`).
 2. Acione o motor **ISMA GPU** (`orquestracao/scripts/executor_ia.py executar --categoria dados`) passando os trios `DEPARTAMENTO;GRUPO;SUBGRUPO` fixos e as embalagens reais observadas.
 3. Valide ausência de categorias genéricas (`Outros`/`Diversos`) e de quebras por sabor antes de atualizar a planilha e rodar `insumos/atualizar_resumo_40.py`.
 
 ---
 
-## 5. Classificação de Produtos em Massa (`query.parquet` → Aba `Produtos Classificados`)
+## 5. Classificação de Produtos em Massa (`abase.parquet` → Aba `Produtos Classificados`)
 
-Na etapa final da V4.0, todos os **7.795 SKUs únicos** do `query.parquet` (histórico de 90 dias) foram direcionados para a nova estrutura na aba `Produtos Classificados` da `Estrutura Mercadológica.4.0.xlsx`:
+Na etapa final da V4.0, todos os **7.795 SKUs únicos** do `abase.parquet` (histórico de 90 dias) foram direcionados para a nova estrutura na aba `Produtos Classificados` da `Estrutura Mercadológica.4.0.xlsx`:
 - **7.704 SKUs (98,83%)** classificados diretamente pelo **ISMA GPU** (`gpt-6.2-sol`).
 - **91 SKUs (1,17%)** sinalizados como `REVISÃO SUGERIDA` na coluna `ORIGEM_CLASSIFICACAO` para conferência pontual.
 

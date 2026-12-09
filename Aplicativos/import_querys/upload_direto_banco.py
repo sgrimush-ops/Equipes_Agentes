@@ -10,7 +10,7 @@ if hasattr(sys.stdout, 'reconfigure'):
 
 def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    arquivo_origem = os.path.join(base_dir, 'query.parquet')
+    arquivo_origem = os.path.join(base_dir, 'abase.parquet')
     
     if not os.path.exists(arquivo_origem):
         print(f"[X] ERRO: O arquivo {arquivo_origem} não foi encontrado.")
@@ -23,7 +23,7 @@ def main():
     print(f"[*] Arquivo detectado: {arquivo_origem} ({tamanho_mb} MB)")
     
     server_url = "http://192.168.50.211:8000/api/admin/upload-query"
-    print(f"\n[1/1] Enviando query.parquet diretamente para o Servidor ({server_url})...")
+    print(f"\n[1/1] Enviando abase.parquet diretamente para o Servidor ({server_url})...")
     
     try:
         with open(arquivo_origem, 'rb') as f:

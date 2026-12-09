@@ -1,6 +1,6 @@
 {
   "total_execucoes": 198,
-  "total_licoes": 31,
+  "total_licoes": 32,
   "licoes": [
     {
       "id": 1,
@@ -195,8 +195,8 @@
       "id": 22,
       "data": "2026-11-26 15:57:13",
       "categoria": "python",
-      "erro_observado": "Uso de argumentos de read_csv (sep, encoding) em pd.read_parquet e busca nao recursiva de query.parquet",
-      "regra_aprendida": "pd.read_parquet aceita apenas o caminho do arquivo sem sep ou encoding. Sempre localizar query.parquet recursivamente em Aplicativos com glob(..., recursive=True) e max(..., key=os.path.getmtime), identificando colunas dinamicamente.",
+      "erro_observado": "Uso de argumentos de read_csv (sep, encoding) em pd.read_parquet e busca nao recursiva de abase.parquet",
+      "regra_aprendida": "pd.read_parquet aceita apenas o caminho do arquivo sem sep ou encoding. Sempre localizar abase.parquet recursivamente em Aplicativos com glob(..., recursive=True) e max(..., key=os.path.getmtime), identificando colunas dinamicamente.",
       "exemplo_errado": "df = pd.read_parquet(query_path, sep=';', encoding='utf-8-sig')",
       "exemplo_correto": "df = pd.read_parquet(path_parquet)"
     },
@@ -280,6 +280,15 @@
       "regra_aprendida": "Ao separar modalidades de acordo em colunas proprias (ex: JBP tipo 9 e Carnaval tipo 10), unifique a deteccao em CTE_ACORDO_ESPECIAL com scan unico por CODTIPOACORDO/MAC_TIPOACORDO, exiba as colunas ao lado de JBP e exclua ambas de VALOR_ACORDO, VALOR_PAG_REGISTRADO e seus totais para evitar duplicidade.",
       "exemplo_errado": "Criar segunda CTE duplicada para Carnaval ou esquecer de excluir VLR_ACORDO_CARNAVAL/VLR_BAIXA_CARNAVAL de VALOR_ACORDO e VALOR_PAG_REGISTRADO",
       "exemplo_correto": "CTE_ACORDO_ESPECIAL com CASE WHEN AC.CODTIPOACORDO = 10 OR UPPER(TRIM(MTA.DESCRICAO)) LIKE '%CARNAVAL%' e exclusao mutua NVL(VLR_ACORDO_ACRJBP,0)=0 AND NVL(VLR_ACORDO_CARNAVAL,0)=0"
+    },
+    {
+      "id": 32,
+      "data": "2026-12-09 14:35:12",
+      "categoria": "sql",
+      "erro_observado": "Falta dos niveis 2 a 5 da hierarquia mercadologica (Grupo, Subgrupo, Categoria, Subcategoria) ou duplicidade ao buscar EAN na MAP_PRODCODIGO",
+      "regra_aprendida": "Para trazer os 5 niveis mercadologicos lado a lado na MAP_CATEGORIA (NRODIVISAO=1, STATUSCATEGOR='A'), extrair NIVELHIERARQUIA 1=DEPARTAMENTO, 2=GRUPO, 3=SUBGRUPO, 4=CATEGORIA, 5=SUBCATEGORIA com MAX(CASE ... REPLACE(Y.CATEGORIA,'_',' ')). Para EAN principal sem duplicar linhas, criar CTE materializada ligada a PRODUTOS_BASE filtrando TIPCODIGO='E', GROUP BY SEQPRODUTO e MAX(CODACESSO) KEEP (DENSE_RANK FIRST ORDER BY QTDEMBALAGEM=1, INDEANTRIBNFE='S', INDUTILVENDA='S', CODACESSO). Para DATA_ULTIMA_ENTRADA sem custo extra, usar TRUNC(NVL(DTAULTMOVENTRADA, DTAULTCOMPRA)) direto de MRL_PRODUTOEMPRESA.",
+      "exemplo_errado": "LEFT JOIN MAP_PRODCODIGO direto no SELECT final sem agrupar por SEQPRODUTO",
+      "exemplo_correto": "EAN_PRINCIPAL AS (SELECT /*+ MATERIALIZE */ C.SEQPRODUTO, MAX(C.CODACESSO) KEEP (DENSE_RANK FIRST ORDER BY CASE WHEN C.QTDEMBALAGEM=1 THEN 0 ELSE 1 END, CASE WHEN C.INDEANTRIBNFE='S' THEN 0 ELSE 1 END, CASE WHEN C.INDUTILVENDA='S' THEN 0 ELSE 1 END, C.CODACESSO) AS EAN_PRINCIPAL FROM MAP_PRODCODIGO C INNER JOIN PRODUTOS_BASE PB ON PB.SEQPRODUTO=C.SEQPRODUTO WHERE C.TIPCODIGO='E' GROUP BY C.SEQPRODUTO)"
     }
   ]
 }

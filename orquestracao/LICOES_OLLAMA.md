@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
 - **Total de Tarefas Executadas pelo Ollama**: `198`
-- **Total de Lições Ensinadas pela IA Online**: `31`
-- **Última Atualização**: `09/12/2026 12:44:39`
+- **Total de Lições Ensinadas pela IA Online**: `32`
+- **Última Atualização**: `09/12/2026 14:35:12`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -141,8 +141,8 @@ WHERE NROEMPRESA = 1`
 - ✅ **Como FAZER**: `WHERE C.DTAENTRADASAIDA = TRUNC(SYSDATE - 1)`
 
 ### 📌 Lição #22 — Categoria: `PYTHON` (2026-11-26 15:57:13)
-- **Erro Identificado na Revisão**: Uso de argumentos de read_csv (sep, encoding) em pd.read_parquet e busca nao recursiva de query.parquet
-- **Regra Definitiva Aprendida**: **pd.read_parquet aceita apenas o caminho do arquivo sem sep ou encoding. Sempre localizar query.parquet recursivamente em Aplicativos com glob(..., recursive=True) e max(..., key=os.path.getmtime), identificando colunas dinamicamente.**
+- **Erro Identificado na Revisão**: Uso de argumentos de read_csv (sep, encoding) em pd.read_parquet e busca nao recursiva de abase.parquet
+- **Regra Definitiva Aprendida**: **pd.read_parquet aceita apenas o caminho do arquivo sem sep ou encoding. Sempre localizar abase.parquet recursivamente em Aplicativos com glob(..., recursive=True) e max(..., key=os.path.getmtime), identificando colunas dinamicamente.**
 - ❌ **Como NÃO fazer**: `df = pd.read_parquet(query_path, sep=';', encoding='utf-8-sig')`
 - ✅ **Como FAZER**: `df = pd.read_parquet(path_parquet)`
 
@@ -199,3 +199,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Ao separar modalidades de acordo em colunas proprias (ex: JBP tipo 9 e Carnaval tipo 10), unifique a deteccao em CTE_ACORDO_ESPECIAL com scan unico por CODTIPOACORDO/MAC_TIPOACORDO, exiba as colunas ao lado de JBP e exclua ambas de VALOR_ACORDO, VALOR_PAG_REGISTRADO e seus totais para evitar duplicidade.**
 - ❌ **Como NÃO fazer**: `Criar segunda CTE duplicada para Carnaval ou esquecer de excluir VLR_ACORDO_CARNAVAL/VLR_BAIXA_CARNAVAL de VALOR_ACORDO e VALOR_PAG_REGISTRADO`
 - ✅ **Como FAZER**: `CTE_ACORDO_ESPECIAL com CASE WHEN AC.CODTIPOACORDO = 10 OR UPPER(TRIM(MTA.DESCRICAO)) LIKE '%CARNAVAL%' e exclusao mutua NVL(VLR_ACORDO_ACRJBP,0)=0 AND NVL(VLR_ACORDO_CARNAVAL,0)=0`
+
+### 📌 Lição #32 — Categoria: `SQL` (2026-12-09 14:35:12)
+- **Erro Identificado na Revisão**: Falta dos niveis 2 a 5 da hierarquia mercadologica (Grupo, Subgrupo, Categoria, Subcategoria) ou duplicidade ao buscar EAN na MAP_PRODCODIGO
+- **Regra Definitiva Aprendida**: **Para trazer os 5 niveis mercadologicos lado a lado na MAP_CATEGORIA (NRODIVISAO=1, STATUSCATEGOR='A'), extrair NIVELHIERARQUIA 1=DEPARTAMENTO, 2=GRUPO, 3=SUBGRUPO, 4=CATEGORIA, 5=SUBCATEGORIA com MAX(CASE ... REPLACE(Y.CATEGORIA,'_',' ')). Para EAN principal sem duplicar linhas, criar CTE materializada ligada a PRODUTOS_BASE filtrando TIPCODIGO='E', GROUP BY SEQPRODUTO e MAX(CODACESSO) KEEP (DENSE_RANK FIRST ORDER BY QTDEMBALAGEM=1, INDEANTRIBNFE='S', INDUTILVENDA='S', CODACESSO). Para DATA_ULTIMA_ENTRADA sem custo extra, usar TRUNC(NVL(DTAULTMOVENTRADA, DTAULTCOMPRA)) direto de MRL_PRODUTOEMPRESA.**
+- ❌ **Como NÃO fazer**: `LEFT JOIN MAP_PRODCODIGO direto no SELECT final sem agrupar por SEQPRODUTO`
+- ✅ **Como FAZER**: `EAN_PRINCIPAL AS (SELECT /*+ MATERIALIZE */ C.SEQPRODUTO, MAX(C.CODACESSO) KEEP (DENSE_RANK FIRST ORDER BY CASE WHEN C.QTDEMBALAGEM=1 THEN 0 ELSE 1 END, CASE WHEN C.INDEANTRIBNFE='S' THEN 0 ELSE 1 END, CASE WHEN C.INDUTILVENDA='S' THEN 0 ELSE 1 END, C.CODACESSO) AS EAN_PRINCIPAL FROM MAP_PRODCODIGO C INNER JOIN PRODUTOS_BASE PB ON PB.SEQPRODUTO=C.SEQPRODUTO WHERE C.TIPCODIGO='E' GROUP BY C.SEQPRODUTO)`

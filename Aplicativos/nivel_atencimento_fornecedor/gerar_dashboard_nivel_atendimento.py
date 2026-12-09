@@ -19,7 +19,7 @@ def formatar_numero(valor, decimais=2):
 def gerar_dashboard():
     base_dir = Path(r"C:\Users\usr\Downloads\Equipes_Agentes\Aplicativos")
     input_file = base_dir / "import_querys" / "ped_pendente_fornecedor.txt"
-    parquet_file = base_dir / "import_querys" / "query.parquet"
+    parquet_file = base_dir / "import_querys" / "abase.parquet"
     output_dir = base_dir / "nivel_atencimento_fonecedor"
     output_dir.mkdir(parents=True, exist_ok=True)
     
@@ -69,7 +69,7 @@ def gerar_dashboard():
     df['CODIGO_PRODUTO'] = pd.to_numeric(df['CODIGO_PRODUTO'], errors='coerce').fillna(0).astype(int)
     df['DESCRICAO'] = df['DESCRICAO'].fillna('').astype(str).str.strip()
 
-    # Enriquecimento com Estoque Atual da Loja e Venda de 90 Dias (query.parquet)
+    # Enriquecimento com Estoque Atual da Loja e Venda de 90 Dias (abase.parquet)
     if parquet_file.exists():
         print(f"Lendo base de estoque e vendas: {parquet_file}...")
         df_pq = pd.read_parquet(

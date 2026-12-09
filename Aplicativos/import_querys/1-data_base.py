@@ -65,7 +65,7 @@ df_query = pd.read_csv(arquivo_origem, sep=';', encoding='latin1')
 for coluna in df_query.select_dtypes(include=['object']).columns:
     df_query[coluna] = df_query[coluna].astype(str)
 
-arquivo_parquet = os.path.join(base_dir, 'query.parquet')
+arquivo_parquet = os.path.join(base_dir, 'abase.parquet')
 df_query.to_parquet(arquivo_parquet, index=False)
 
 dir_csv = os.path.join(base_dir, 'arquivo_csv')

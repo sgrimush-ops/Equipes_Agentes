@@ -96,11 +96,11 @@ def processar_sem_venda(
     return destino_xlsx
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Gera o relatorio Sem Venda a partir do master query.parquet.")
+    parser = argparse.ArgumentParser(description="Gera o relatorio Sem Venda a partir do master abase.parquet.")
     parser.add_argument(
         "--origem",
         type=Path,
-        default=Path(__file__).resolve().parents[1] / "import_querys" / "query.parquet",
+        default=Path(__file__).resolve().parents[1] / "import_querys" / "abase.parquet",
         help="Caminho do arquivo parquet de origem.",
     )
     parser.add_argument(

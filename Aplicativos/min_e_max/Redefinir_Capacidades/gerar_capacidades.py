@@ -5,17 +5,17 @@ import pandas as pd
 
 def encontrar_query_parquet(base_dir: Path) -> Path:
     candidatos = [
-        base_dir / "import_querys" / "query.parquet",
-        base_dir.parent / "import_querys" / "query.parquet",
-        base_dir / "query.parquet",
+        base_dir / "import_querys" / "abase.parquet",
+        base_dir.parent / "import_querys" / "abase.parquet",
+        base_dir / "abase.parquet",
     ]
     for c in candidatos:
         if c.exists():
             return c
-    encontrados = list(base_dir.parent.glob("**/query.parquet"))
+    encontrados = list(base_dir.parent.glob("**/abase.parquet"))
     if encontrados:
         return max(encontrados, key=os.path.getmtime)
-    raise FileNotFoundError("Arquivo query.parquet não encontrado.")
+    raise FileNotFoundError("Arquivo abase.parquet não encontrado.")
 
 def gerar_tabela_capacidade():
     dir_atual = Path(__file__).parent.resolve()
@@ -69,7 +69,7 @@ def gerar_tabela_capacidade():
             
     print(f"Total de regras de capacidade mapeadas: {len(cap_map)}")
     
-    # 3. Montar DataFrame final com todos os itens do query.parquet
+    # 3. Montar DataFrame final com todos os itens do abase.parquet
     df_result = df_query.copy()
 
     # Normalizar códigos para inteiros

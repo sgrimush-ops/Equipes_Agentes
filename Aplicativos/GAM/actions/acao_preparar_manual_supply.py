@@ -55,7 +55,7 @@ class AcaoPrepararSuplay(BaseAction):
         
     @property
     def description(self) -> str:
-        return "Prepara os dados do arquivo 'query.parquet' gerando 'digitar.csv'."
+        return "Prepara os dados do arquivo 'abase.parquet' gerando 'digitar.csv'."
         
     def execute(self, update_callback=None, stop_event=None, pause_event=None):
         if update_callback:
@@ -64,14 +64,14 @@ class AcaoPrepararSuplay(BaseAction):
         if stop_event and stop_event.is_set(): return
 
         try:
-            parquet_path = Path('../import_querys/query.parquet')
+            parquet_path = Path('../import_querys/abase.parquet')
             if parquet_path.exists():
                 if update_callback:
-                    update_callback({'log': "Lendo arquivo query.parquet..."})
+                    update_callback({'log': "Lendo arquivo abase.parquet..."})
                 df = pd.read_parquet(parquet_path)
             else:
                 if update_callback:
-                    update_callback({'error': "Arquivo 'query.parquet' não encontrado na pasta 'import_querys'."})
+                    update_callback({'error': "Arquivo 'abase.parquet' não encontrado na pasta 'import_querys'."})
                 return
         except Exception as e:
             if update_callback:
@@ -85,7 +85,7 @@ class AcaoPrepararSuplay(BaseAction):
                 time.sleep(0.5)
             if update_callback: update_callback({'status': 'Preparando dados...'})
 
-        # Mapeamento para as colunas do novo query.parquet (Sincronizado com SQL Mestre)
+        # Mapeamento para as colunas do novo abase.parquet (Sincronizado com SQL Mestre)
         col_disp = 'QUANTIDADE_DISPONIVEL'
         col_pend = 'QTD_PEND_PEDCOMPRA'
         col_pend_transf = 'QTD_PEND_PEDTRANSF'

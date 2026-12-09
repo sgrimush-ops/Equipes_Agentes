@@ -8,10 +8,10 @@ CD_EMPRESA = "015"
 
 
 def encontrar_query_parquet():
-    """Localiza o arquivo query.parquet mais recente dentro de Aplicativos."""
-    arquivos = glob.glob(os.path.join(BASE_DIR, "**", "query.parquet"), recursive=True)
+    """Localiza o arquivo abase.parquet mais recente dentro de Aplicativos."""
+    arquivos = glob.glob(os.path.join(BASE_DIR, "**", "abase.parquet"), recursive=True)
     if not arquivos:
-        print("Erro: query.parquet nao encontrado.")
+        print("Erro: abase.parquet nao encontrado.")
         return None
     mais_recente = max(arquivos, key=os.path.getmtime)
     print(f"Lendo base: {mais_recente}")
