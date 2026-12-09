@@ -6,7 +6,7 @@ import sys
 
 
 def confirmar_query_desatualizado(caminho_arquivo: str) -> bool:
-    """Verifica se query.txt é de dias anteriores e pede confirmação para continuar."""
+    """Verifica se abase.txt é de dias anteriores e pede confirmação para continuar."""
     if not os.path.exists(caminho_arquivo):
         print(f"[ERRO] Arquivo não encontrado: {caminho_arquivo}")
         return False
@@ -17,7 +17,7 @@ def confirmar_query_desatualizado(caminho_arquivo: str) -> bool:
         return True
 
     aviso = (
-        f"ATENÇÃO: O arquivo 'query.txt' foi atualizado em "
+        f"ATENÇÃO: O arquivo 'abase.txt' foi atualizado em "
         f"{data_mod.strftime('%d/%m/%Y às %H:%M:%S')}, "
         f"que é anterior ao dia atual ({hoje.strftime('%d/%m/%Y')})."
     )
@@ -35,7 +35,7 @@ def confirmar_query_desatualizado(caminho_arquivo: str) -> bool:
         root.withdraw()
         root.attributes("-topmost", True)
         continuar = messagebox.askyesno(
-            "Arquivo query.txt desatualizado",
+            "Arquivo abase.txt desatualizado",
             f"{aviso}\n\nDeseja gerar os arquivos mesmo assim?",
             parent=root,
         )
@@ -52,7 +52,7 @@ base_dir = os.path.dirname(os.path.abspath(__file__))
 data_hoje = datetime.now().strftime('%d_%m_%Y')
 
 # 1. Carregar os arquivos query txt do mesmo diretório
-arquivo_origem = os.path.join(base_dir, 'query.txt')
+arquivo_origem = os.path.join(base_dir, 'abase.txt')
 if not confirmar_query_desatualizado(arquivo_origem):
     print("[CANCELADO] Execução cancelada pelo usuário.")
     sys.exit(0)

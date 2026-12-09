@@ -151,7 +151,7 @@ class PainelApoioApp:
 
         lbl_query_desc = tk.Label(
             card_query,
-            text="Processa 'query.txt', gera o 'abase.parquet' e sincroniza com o AppSheet/banco de dados.",
+            text="Processa 'abase.txt', gera o 'abase.parquet' e sincroniza com o AppSheet/banco de dados.",
             font=("Segoe UI", 8),
             fg="#555555",
             bg="#f0f0f0",
