@@ -1,6 +1,6 @@
 {
   "total_execucoes": 198,
-  "total_licoes": 32,
+  "total_licoes": 33,
   "licoes": [
     {
       "id": 1,
@@ -289,6 +289,15 @@
       "regra_aprendida": "Para trazer os 5 niveis mercadologicos lado a lado na MAP_CATEGORIA (NRODIVISAO=1, STATUSCATEGOR='A'), extrair NIVELHIERARQUIA 1=DEPARTAMENTO, 2=GRUPO, 3=SUBGRUPO, 4=CATEGORIA, 5=SUBCATEGORIA com MAX(CASE ... REPLACE(Y.CATEGORIA,'_',' ')). Para EAN principal sem duplicar linhas, criar CTE materializada ligada a PRODUTOS_BASE filtrando TIPCODIGO='E', GROUP BY SEQPRODUTO e MAX(CODACESSO) KEEP (DENSE_RANK FIRST ORDER BY QTDEMBALAGEM=1, INDEANTRIBNFE='S', INDUTILVENDA='S', CODACESSO). Para DATA_ULTIMA_ENTRADA sem custo extra, usar TRUNC(NVL(DTAULTMOVENTRADA, DTAULTCOMPRA)) direto de MRL_PRODUTOEMPRESA.",
       "exemplo_errado": "LEFT JOIN MAP_PRODCODIGO direto no SELECT final sem agrupar por SEQPRODUTO",
       "exemplo_correto": "EAN_PRINCIPAL AS (SELECT /*+ MATERIALIZE */ C.SEQPRODUTO, MAX(C.CODACESSO) KEEP (DENSE_RANK FIRST ORDER BY CASE WHEN C.QTDEMBALAGEM=1 THEN 0 ELSE 1 END, CASE WHEN C.INDEANTRIBNFE='S' THEN 0 ELSE 1 END, CASE WHEN C.INDUTILVENDA='S' THEN 0 ELSE 1 END, C.CODACESSO) AS EAN_PRINCIPAL FROM MAP_PRODCODIGO C INNER JOIN PRODUTOS_BASE PB ON PB.SEQPRODUTO=C.SEQPRODUTO WHERE C.TIPCODIGO='E' GROUP BY C.SEQPRODUTO)"
+    },
+    {
+      "id": 33,
+      "data": "2026-12-09 17:41:40",
+      "categoria": "dados",
+      "erro_observado": "Referenciar query.txt ou query.parquet em scripts ou documentacoes do ecossistema",
+      "regra_aprendida": "A base principal do ecossistema e Aplicativos/import_querys/abase.txt convertida para Aplicativos/import_querys/abase.parquet pelo 1-data_base.py; nunca usar query.txt ou query.parquet",
+      "exemplo_errado": "os.path.join(base_dir, 'query.parquet')",
+      "exemplo_correto": "os.path.join(base_dir, 'abase.parquet')"
     }
   ]
 }

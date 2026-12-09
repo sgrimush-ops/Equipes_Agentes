@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
 - **Total de Tarefas Executadas pelo Ollama**: `198`
-- **Total de Lições Ensinadas pela IA Online**: `32`
-- **Última Atualização**: `09/12/2026 14:35:12`
+- **Total de Lições Ensinadas pela IA Online**: `33`
+- **Última Atualização**: `09/12/2026 17:41:40`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -205,3 +205,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Para trazer os 5 niveis mercadologicos lado a lado na MAP_CATEGORIA (NRODIVISAO=1, STATUSCATEGOR='A'), extrair NIVELHIERARQUIA 1=DEPARTAMENTO, 2=GRUPO, 3=SUBGRUPO, 4=CATEGORIA, 5=SUBCATEGORIA com MAX(CASE ... REPLACE(Y.CATEGORIA,'_',' ')). Para EAN principal sem duplicar linhas, criar CTE materializada ligada a PRODUTOS_BASE filtrando TIPCODIGO='E', GROUP BY SEQPRODUTO e MAX(CODACESSO) KEEP (DENSE_RANK FIRST ORDER BY QTDEMBALAGEM=1, INDEANTRIBNFE='S', INDUTILVENDA='S', CODACESSO). Para DATA_ULTIMA_ENTRADA sem custo extra, usar TRUNC(NVL(DTAULTMOVENTRADA, DTAULTCOMPRA)) direto de MRL_PRODUTOEMPRESA.**
 - ❌ **Como NÃO fazer**: `LEFT JOIN MAP_PRODCODIGO direto no SELECT final sem agrupar por SEQPRODUTO`
 - ✅ **Como FAZER**: `EAN_PRINCIPAL AS (SELECT /*+ MATERIALIZE */ C.SEQPRODUTO, MAX(C.CODACESSO) KEEP (DENSE_RANK FIRST ORDER BY CASE WHEN C.QTDEMBALAGEM=1 THEN 0 ELSE 1 END, CASE WHEN C.INDEANTRIBNFE='S' THEN 0 ELSE 1 END, CASE WHEN C.INDUTILVENDA='S' THEN 0 ELSE 1 END, C.CODACESSO) AS EAN_PRINCIPAL FROM MAP_PRODCODIGO C INNER JOIN PRODUTOS_BASE PB ON PB.SEQPRODUTO=C.SEQPRODUTO WHERE C.TIPCODIGO='E' GROUP BY C.SEQPRODUTO)`
+
+### 📌 Lição #33 — Categoria: `DADOS` (2026-12-09 17:41:40)
+- **Erro Identificado na Revisão**: Referenciar query.txt ou query.parquet em scripts ou documentacoes do ecossistema
+- **Regra Definitiva Aprendida**: **A base principal do ecossistema e Aplicativos/import_querys/abase.txt convertida para Aplicativos/import_querys/abase.parquet pelo 1-data_base.py; nunca usar query.txt ou query.parquet**
+- ❌ **Como NÃO fazer**: `os.path.join(base_dir, 'query.parquet')`
+- ✅ **Como FAZER**: `os.path.join(base_dir, 'abase.parquet')`

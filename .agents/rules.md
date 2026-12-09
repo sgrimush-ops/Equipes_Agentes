@@ -110,5 +110,10 @@ Este módulo possui regras estruturais fixas para garantir a integridade das mé
 - **Planejamento Online e Execução Híbrida (Economia de Tokens):** A IA Online (Antigravity) atua como Arquiteta e Revisora Sênior: define rapidamente a lógica/tabelas/regras e delega o trabalho braçal de geração (queries SQL, documentações `Var - F7`, scripts Python, resumos) para o executor híbrido (**ISMA GPU** como motor principal, **Ollama local** em `http://127.0.0.1:11434` apenas como fallback) via `python -u orquestracao/scripts/executor_ia.py executar --categoria <sql|var_f7|python|codigo_rapido|dados> --prompt "..." --saida "..."`.
 - **Revisão e Ensino Anti-Reincidência:** A IA Online revisa todo arquivo gerado pelo executor. Sempre que identificar e corrigir qualquer erro no material gerado, é obrigatório executar `python -u orquestracao/scripts/executor_ia.py ensinar --categoria <cat> --erro "..." --regra "..." --errado "..." --correto "..."` para gravar a regra permanentemente em `orquestracao/memoria_aprendizado_ollama.json` e `orquestracao/LICOES_OLLAMA.md`, garantindo que o erro nunca se repita.
 
+## 13. Base Principal do Ecossistema (`abase.txt` -> `abase.parquet`)
+- **Substituição Definitiva (`query.txt` / `query.parquet` -> `abase.txt` / `abase.parquet`):** Todo o ecossistema de leitura, processamento e sincronização utiliza exclusivamente `Aplicativos/import_querys/abase.txt` como arquivo de origem e `Aplicativos/import_querys/abase.parquet` como base consolidada (30 colunas, incluindo `GRUPO`, `SUBGRUPO`, `CATEGORIA`, `SUBCATEGORIA`, `EAN_PRINCIPAL`, `DATA_ULTIMA_ENTRADA`, além das colunas padrão de estoque, vendas e fornecedor).
+- **Pipeline de Geração e Envio (`1-data_base.py`):** O script `Aplicativos/import_querys/1-data_base.py` lê `abase.txt` (`sep=';'`, `encoding='latin1'`), gera `abase.parquet` e aciona `sync_query_to_sheets.py` e `upload_direto_banco.py` para enviar `abase.parquet` ao Google Sheets/AppSheet e ao servidor local (`192.168.50.211:8000`).
+- **Proibição de Regressão:** Novos scripts, queries ou documentações nunca devem voltar a referenciar `query.txt` ou `query.parquet`.
+
 
 
