@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `197`
-- **Total de Lições Ensinadas pela IA Online**: `29`
-- **Última Atualização**: `08/12/2026 13:30:30`
+- **Total de Tarefas Executadas pelo Ollama**: `198`
+- **Total de Lições Ensinadas pela IA Online**: `31`
+- **Última Atualização**: `09/12/2026 12:44:39`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -187,3 +187,15 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Quando a categoria for python e houver --saida .py, retornar exclusivamente codigo Python executavel sem envelope JSON.**
 - ❌ **Como NÃO fazer**: `{title: Script, sections: [{text: import os}]}`
 - ✅ **Como FAZER**: `import os`
+
+### 📌 Lição #30 — Categoria: `PYTHON` (2026-12-09 08:31:19)
+- **Erro Identificado na Revisão**: Gerou explicacao em markdown/prosa em vez de codigo Python executavel
+- **Regra Definitiva Aprendida**: **Quando a categoria for python e for pedido apenas codigo Python valido, retornar exclusivamente codigo Python puro sem prosa ou markdown**
+- ❌ **Como NÃO fazer**: `**Conversao do estoque...** A conversao esta especificada...`
+- ✅ **Como FAZER**: `import pandas as pd\nfrom openpyxl import Workbook...`
+
+### 📌 Lição #31 — Categoria: `SQL` (2026-12-09 12:44:39)
+- **Erro Identificado na Revisão**: Novo tipo de acordo especial (CODTIPOACORDO = 10 ACORDO CARNAVAL) misturado nas colunas genericas VALOR_ACORDO e VALOR_PAG_REGISTRADO
+- **Regra Definitiva Aprendida**: **Ao separar modalidades de acordo em colunas proprias (ex: JBP tipo 9 e Carnaval tipo 10), unifique a deteccao em CTE_ACORDO_ESPECIAL com scan unico por CODTIPOACORDO/MAC_TIPOACORDO, exiba as colunas ao lado de JBP e exclua ambas de VALOR_ACORDO, VALOR_PAG_REGISTRADO e seus totais para evitar duplicidade.**
+- ❌ **Como NÃO fazer**: `Criar segunda CTE duplicada para Carnaval ou esquecer de excluir VLR_ACORDO_CARNAVAL/VLR_BAIXA_CARNAVAL de VALOR_ACORDO e VALOR_PAG_REGISTRADO`
+- ✅ **Como FAZER**: `CTE_ACORDO_ESPECIAL com CASE WHEN AC.CODTIPOACORDO = 10 OR UPPER(TRIM(MTA.DESCRICAO)) LIKE '%CARNAVAL%' e exclusao mutua NVL(VLR_ACORDO_ACRJBP,0)=0 AND NVL(VLR_ACORDO_CARNAVAL,0)=0`

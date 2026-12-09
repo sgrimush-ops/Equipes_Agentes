@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 197,
-  "total_licoes": 29,
+  "total_execucoes": 198,
+  "total_licoes": 31,
   "licoes": [
     {
       "id": 1,
@@ -262,6 +262,24 @@
       "regra_aprendida": "Quando a categoria for python e houver --saida .py, retornar exclusivamente codigo Python executavel sem envelope JSON.",
       "exemplo_errado": "{title: Script, sections: [{text: import os}]}",
       "exemplo_correto": "import os"
+    },
+    {
+      "id": 30,
+      "data": "2026-12-09 08:31:19",
+      "categoria": "python",
+      "erro_observado": "Gerou explicacao em markdown/prosa em vez de codigo Python executavel",
+      "regra_aprendida": "Quando a categoria for python e for pedido apenas codigo Python valido, retornar exclusivamente codigo Python puro sem prosa ou markdown",
+      "exemplo_errado": "**Conversao do estoque...** A conversao esta especificada...",
+      "exemplo_correto": "import pandas as pd\\nfrom openpyxl import Workbook..."
+    },
+    {
+      "id": 31,
+      "data": "2026-12-09 12:44:39",
+      "categoria": "sql",
+      "erro_observado": "Novo tipo de acordo especial (CODTIPOACORDO = 10 ACORDO CARNAVAL) misturado nas colunas genericas VALOR_ACORDO e VALOR_PAG_REGISTRADO",
+      "regra_aprendida": "Ao separar modalidades de acordo em colunas proprias (ex: JBP tipo 9 e Carnaval tipo 10), unifique a deteccao em CTE_ACORDO_ESPECIAL com scan unico por CODTIPOACORDO/MAC_TIPOACORDO, exiba as colunas ao lado de JBP e exclua ambas de VALOR_ACORDO, VALOR_PAG_REGISTRADO e seus totais para evitar duplicidade.",
+      "exemplo_errado": "Criar segunda CTE duplicada para Carnaval ou esquecer de excluir VLR_ACORDO_CARNAVAL/VLR_BAIXA_CARNAVAL de VALOR_ACORDO e VALOR_PAG_REGISTRADO",
+      "exemplo_correto": "CTE_ACORDO_ESPECIAL com CASE WHEN AC.CODTIPOACORDO = 10 OR UPPER(TRIM(MTA.DESCRICAO)) LIKE '%CARNAVAL%' e exclusao mutua NVL(VLR_ACORDO_ACRJBP,0)=0 AND NVL(VLR_ACORDO_CARNAVAL,0)=0"
     }
   ]
 }
