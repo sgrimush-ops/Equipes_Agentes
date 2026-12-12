@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `198`
-- **Total de Lições Ensinadas pela IA Online**: `33`
-- **Última Atualização**: `09/12/2026 17:41:40`
+- **Total de Tarefas Executadas pelo Ollama**: `206`
+- **Total de Lições Ensinadas pela IA Online**: `34`
+- **Última Atualização**: `12/12/2026 11:41:01`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -211,3 +211,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **A base principal do ecossistema e Aplicativos/import_querys/abase.txt convertida para Aplicativos/import_querys/abase.parquet pelo 1-data_base.py; nunca usar query.txt ou query.parquet**
 - ❌ **Como NÃO fazer**: `os.path.join(base_dir, 'query.parquet')`
 - ✅ **Como FAZER**: `os.path.join(base_dir, 'abase.parquet')`
+
+### 📌 Lição #34 — Categoria: `SQL` (2026-12-12 09:38:09)
+- **Erro Identificado na Revisão**: Buscar norma de paletizacao pronta em coluna inexistente ou em MRL_PRODEMPRESAWM (zerada no CD 15), ou fazer JOIN direto em MAD_PRODESPENDERECO sem agrupar por especie/embalagem (multiplicando linhas)
+- **Regra Definitiva Aprendida**: **A Norma de Paletizacao da tela Especie de Endereco nao possui coluna fisica pronta: deve ser calculada por PALETELASTRO * PALETEALTURA na tabela MAD_PRODESPENDERECO ligada a MAD_ESPECIEENDERECO, filtrando NROEMPRESA = 15 (CD 15) e UPPER(ME.DESCRICAO) LIKE '%PULM%' dentro de CTE materializada agrupada por SEQPRODUTO.**
+- ❌ **Como NÃO fazer**: `SELECT WM.PALETELASTRO * WM.PALETEALTURA FROM MRL_PRODEMPRESAWM WM`
+- ✅ **Como FAZER**: `SELECT /*+ MATERIALIZE */ MP.SEQPRODUTO, MAX(NVL(MP.PALETELASTRO, 0) * NVL(MP.PALETEALTURA, 0)) AS PALETIZACAO FROM MAD_PRODESPENDERECO MP INNER JOIN MAD_ESPECIEENDERECO ME ON ME.CODESPECENDERECO = MP.CODESPECENDERECO AND ME.NROEMPRESA = MP.NROEMPRESA WHERE MP.NROEMPRESA = 15 AND UPPER(ME.DESCRICAO) LIKE '%PULM%' GROUP BY MP.SEQPRODUTO`

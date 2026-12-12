@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 198,
-  "total_licoes": 33,
+  "total_execucoes": 206,
+  "total_licoes": 34,
   "licoes": [
     {
       "id": 1,
@@ -298,6 +298,15 @@
       "regra_aprendida": "A base principal do ecossistema e Aplicativos/import_querys/abase.txt convertida para Aplicativos/import_querys/abase.parquet pelo 1-data_base.py; nunca usar query.txt ou query.parquet",
       "exemplo_errado": "os.path.join(base_dir, 'query.parquet')",
       "exemplo_correto": "os.path.join(base_dir, 'abase.parquet')"
+    },
+    {
+      "id": 34,
+      "data": "2026-12-12 09:38:09",
+      "categoria": "sql",
+      "erro_observado": "Buscar norma de paletizacao pronta em coluna inexistente ou em MRL_PRODEMPRESAWM (zerada no CD 15), ou fazer JOIN direto em MAD_PRODESPENDERECO sem agrupar por especie/embalagem (multiplicando linhas)",
+      "regra_aprendida": "A Norma de Paletizacao da tela Especie de Endereco nao possui coluna fisica pronta: deve ser calculada por PALETELASTRO * PALETEALTURA na tabela MAD_PRODESPENDERECO ligada a MAD_ESPECIEENDERECO, filtrando NROEMPRESA = 15 (CD 15) e UPPER(ME.DESCRICAO) LIKE '%PULM%' dentro de CTE materializada agrupada por SEQPRODUTO.",
+      "exemplo_errado": "SELECT WM.PALETELASTRO * WM.PALETEALTURA FROM MRL_PRODEMPRESAWM WM",
+      "exemplo_correto": "SELECT /*+ MATERIALIZE */ MP.SEQPRODUTO, MAX(NVL(MP.PALETELASTRO, 0) * NVL(MP.PALETEALTURA, 0)) AS PALETIZACAO FROM MAD_PRODESPENDERECO MP INNER JOIN MAD_ESPECIEENDERECO ME ON ME.CODESPECENDERECO = MP.CODESPECENDERECO AND ME.NROEMPRESA = MP.NROEMPRESA WHERE MP.NROEMPRESA = 15 AND UPPER(ME.DESCRICAO) LIKE '%PULM%' GROUP BY MP.SEQPRODUTO"
     }
   ]
 }
