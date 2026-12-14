@@ -1,0 +1,134 @@
+SELECT * FROM (
+    WITH PRODUTOS_COMPRADOR AS (
+        SELECT /*+ MATERIALIZE */
+            A.SEQPRODUTO,
+            A.DESCCOMPLETA,
+            NVL(COMP.COMPRADOR, 'SEM GESTOR') AS COMPRADOR
+        FROM CONSINCO.MAP_PRODUTO A
+        INNER JOIN CONSINCO.MAP_FAMDIVISAO FD
+            ON FD.SEQFAMILIA = A.SEQFAMILIA
+           AND FD.NRODIVISAO = 1
+        LEFT JOIN CONSINCO.MAX_COMPRADOR COMP
+            ON COMP.SEQCOMPRADOR = FD.SEQCOMPRADOR
+        WHERE (
+            NVL(TRIM(:LS1), '0 - TODOS') = '0 - TODOS'
+            OR SUBSTR(TRIM(:LS1), 1, 1) = '0'
+            OR TO_CHAR(FD.SEQCOMPRADOR) = TRIM(SUBSTR(:LS1, 1, INSTR(:LS1 || ' - ', ' - ') - 1))
+        )
+          AND NOT EXISTS (
+              SELECT 1
+              FROM MAP_FAMDIVCATEG XF
+              JOIN MAP_CATEGORIA YF
+                  ON XF.SEQCATEGORIA = YF.SEQCATEGORIA
+              WHERE XF.SEQFAMILIA = A.SEQFAMILIA
+                AND XF.STATUS = 'A'
+                AND YF.NIVELHIERARQUIA = 1
+                AND YF.TIPCATEGORIA = 'M'
+                AND UPPER(YF.CATEGORIA) = 'ALMOXARIFADO'
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM MAP_FAMDIVCATEG XF2
+                    JOIN MAP_CATEGORIA YF2
+                        ON XF2.SEQCATEGORIA = YF2.SEQCATEGORIA
+                    WHERE XF2.SEQFAMILIA = A.SEQFAMILIA
+                      AND XF2.STATUS = 'A'
+                      AND YF2.NIVELHIERARQUIA = 1
+                      AND YF2.TIPCATEGORIA = 'M'
+                      AND UPPER(YF2.CATEGORIA) <> 'ALMOXARIFADO'
+                )
+          )
+    ),
+    NOTAS_INCINERACAO AS (
+        SELECT /*+ MATERIALIZE */
+            N.NROEMPRESA,
+            N.NUMERONF,
+            N.SERIENF,
+            N.DTAEMISSAO,
+            N.CODGERALOPER,
+            PR.COMPRADOR,
+            PR.SEQPRODUTO,
+            PR.DESCCOMPLETA,
+            SUM(NVL(I.QUANTIDADE, 0)) AS QTD_NUM,
+            SUM(NVL(I.VLRITEM, 0)) AS VLR_NUM
+        FROM CONSINCO.MLFV_BASENFE N
+        INNER JOIN CONSINCO.MFLV_BASEDFITEM I
+            ON I.SEQNF = N.SEQNF
+           AND I.NROEMPRESA = N.NROEMPRESA
+           AND I.TIPNOTAFISCAL = N.TIPNOTAFISCAL
+        INNER JOIN PRODUTOS_COMPRADOR PR
+            ON PR.SEQPRODUTO = I.SEQPRODUTO
+        WHERE N.TIPNOTAFISCAL = 'S'
+          AND I.TIPNOTAFISCAL = 'S'
+          AND N.CODGERALOPER IN (821, 831)
+          AND I.CODGERALOPER IN (821, 831)
+          AND NVL(N.MODELO, '0') <> '65'
+          AND N.STATUSNF <> 'C'
+          AND N.DTAEMISSAO >= TRUNC(:DT1)
+          AND N.DTAEMISSAO < TRUNC(:DT2) + 1
+          AND I.DTAEMISSAO >= TRUNC(:DT1)
+          AND I.DTAEMISSAO < TRUNC(:DT2) + 1
+          AND N.NROEMPRESA IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 21, 50)
+        GROUP BY
+            N.SEQNF,
+            N.NROEMPRESA,
+            N.NUMERONF,
+            N.SERIENF,
+            N.DTAEMISSAO,
+            N.CODGERALOPER,
+            PR.COMPRADOR,
+            PR.SEQPRODUTO,
+            PR.DESCCOMPLETA
+    )
+    SELECT
+        R.LOJA,
+        R.NUMERONF,
+        R.SERIENF,
+        R.DTAEMISSAO,
+        R.CGO,
+        R.COMPRADOR,
+        R.COD_PRODUTO,
+        R.DESCRICAO,
+        TO_CHAR(ROUND(R.QTD_NUM, 3), '999G999G990D000') AS QTD_INCINERADA,
+        'R$ ' || TO_CHAR(ROUND(R.VLR_NUM, 2), '999G999G999G990D00') AS VLR_INCINERACAO
+    FROM (
+        SELECT
+            TO_CHAR(N.NROEMPRESA) AS LOJA,
+            TO_CHAR(N.NUMERONF) AS NUMERONF,
+            N.SERIENF,
+            TO_CHAR(N.DTAEMISSAO, 'DD/MM/YYYY') AS DTAEMISSAO,
+            TO_CHAR(N.CODGERALOPER) AS CGO,
+            N.COMPRADOR,
+            TO_CHAR(N.SEQPRODUTO) AS COD_PRODUTO,
+            N.DESCCOMPLETA AS DESCRICAO,
+            N.QTD_NUM,
+            N.VLR_NUM,
+            0 AS ORDEM_LINHA,
+            N.DTAEMISSAO AS DTA_ORDEM,
+            N.NROEMPRESA AS LOJA_ORDEM,
+            N.NUMERONF AS NUMERONF_ORDEM
+        FROM NOTAS_INCINERACAO N
+        UNION ALL
+        SELECT
+            CAST(NULL AS VARCHAR2(10)) AS LOJA,
+            CAST(NULL AS VARCHAR2(20)) AS NUMERONF,
+            CAST(NULL AS VARCHAR2(10)) AS SERIENF,
+            CAST(NULL AS VARCHAR2(10)) AS DTAEMISSAO,
+            CAST(NULL AS VARCHAR2(10)) AS CGO,
+            CAST(NULL AS VARCHAR2(60)) AS COMPRADOR,
+            CAST(NULL AS VARCHAR2(20)) AS COD_PRODUTO,
+            'TOTAL GERAL ->' AS DESCRICAO,
+            NVL(SUM(N.QTD_NUM), 0) AS QTD_NUM,
+            NVL(SUM(N.VLR_NUM), 0) AS VLR_NUM,
+            1 AS ORDEM_LINHA,
+            CAST(NULL AS DATE) AS DTA_ORDEM,
+            CAST(NULL AS NUMBER) AS LOJA_ORDEM,
+            CAST(NULL AS NUMBER) AS NUMERONF_ORDEM
+        FROM NOTAS_INCINERACAO N
+    ) R
+    ORDER BY
+        R.ORDEM_LINHA ASC,
+        R.DTA_ORDEM DESC,
+        R.LOJA_ORDEM ASC,
+        R.NUMERONF_ORDEM ASC,
+        R.DESCRICAO ASC
+)

@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `206`
-- **Total de Lições Ensinadas pela IA Online**: `34`
-- **Última Atualização**: `12/12/2026 11:41:01`
+- **Total de Tarefas Executadas pelo Ollama**: `224`
+- **Total de Lições Ensinadas pela IA Online**: `39`
+- **Última Atualização**: `14/12/2026 16:50:35`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -217,3 +217,31 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **A Norma de Paletizacao da tela Especie de Endereco nao possui coluna fisica pronta: deve ser calculada por PALETELASTRO * PALETEALTURA na tabela MAD_PRODESPENDERECO ligada a MAD_ESPECIEENDERECO, filtrando NROEMPRESA = 15 (CD 15) e UPPER(ME.DESCRICAO) LIKE '%PULM%' dentro de CTE materializada agrupada por SEQPRODUTO.**
 - ❌ **Como NÃO fazer**: `SELECT WM.PALETELASTRO * WM.PALETEALTURA FROM MRL_PRODEMPRESAWM WM`
 - ✅ **Como FAZER**: `SELECT /*+ MATERIALIZE */ MP.SEQPRODUTO, MAX(NVL(MP.PALETELASTRO, 0) * NVL(MP.PALETEALTURA, 0)) AS PALETIZACAO FROM MAD_PRODESPENDERECO MP INNER JOIN MAD_ESPECIEENDERECO ME ON ME.CODESPECENDERECO = MP.CODESPECENDERECO AND ME.NROEMPRESA = MP.NROEMPRESA WHERE MP.NROEMPRESA = 15 AND UPPER(ME.DESCRICAO) LIKE '%PULM%' GROUP BY MP.SEQPRODUTO`
+
+### 📌 Lição #35 — Categoria: `SQL` (2026-12-14 10:19:26)
+- **Erro Identificado na Revisão**: Buscar historico de alteracao de comprador de fornecedor apenas em MAP_FAMDIVISAOLOG ou assumir que GE_AUDITORIA/GE_LOGXML estao sempre populadas
+- **Regra Definitiva Aprendida**: **No Consinco, o comprador do fornecedor fica em MAF_FORNECDIVISAO.SEQCOMPRADOR (e o da familia em MAP_FAMDIVISAO). Para auditar alteracoes no cadastro do fornecedor, consultar GE_AUDITORIA (TABELA IN ('MAF_FORNECDIVISAO','MAF_FORNECEDOR')), GE_LOGXML e, se ambas estiverem vazias (auditoria nao habilitada no banco), consultar USUALTERACAO/DTAALTERACAO diretamente em MAF_FORNECDIVISAO e logs genericos em GE_LOG.**
+- ❌ **Como NÃO fazer**: `SELECT * FROM MAP_FAMDIVISAOLOG WHERE ...`
+- ✅ **Como FAZER**: `SELECT 'GE_AUDITORIA' AS FONTE, ... FROM GE_AUDITORIA UNION ALL SELECT 'GE_LOGXML' AS FONTE, ... FROM GE_LOGXML (e fallback em MAF_FORNECDIVISAO + GE_LOG)`
+
+### 📌 Lição #36 — Categoria: `SQL` (2026-12-14 10:19:26)
+- **Erro Identificado na Revisão**: Duvida sobre acordos somados no comprador MODELO (SEQCOMPRADOR=1) sem aparecer na busca padrao da tela
+- **Regra Definitiva Aprendida**: **Na MSU_ACORDOPROMOC, filtrando apenas NVL(SITUACAOACORDO,'A') <> 'C', acordos com SITUACAOACORDO='P' e INDEMISSAO nulo (pendentes/nao emitidos) ou lancados com o comprador padrao SEQCOMPRADOR=1 (MODELO) entram normalmente na soma de VLRACORDO. Ao auditar divergencias por comprador, projetar SITUACAOACORDO, STATUSACORDO, INDEMISSAO, INDTIPACORDO, APPORIGEM, USUINCLUSAO e DTAINCLUSAO.**
+- ❌ **Como NÃO fazer**: `Agrupar apenas por COMPRADOR sem auditar SITUACAOACORDO e INDEMISSAO`
+- ✅ **Como FAZER**: `Auditar MSU_ACORDOPROMOC exibindo SITUACAOACORDO, STATUSACORDO, INDEMISSAO, APPORIGEM, USUINCLUSAO e DTAINCLUSAO`
+
+### 📌 Lição #37 — Categoria: `SQL` (2026-12-14 10:32:24)
+- **Erro Identificado na Revisão**: Usar mascara TO_CHAR(..., '990D00') em colunas percentuais de margem com recomposicao ou compra/venda
+- **Regra Definitiva Aprendida**: **Em colunas percentuais que podem ultrapassar 999,99% (como PERC_COMPRA_VENDA ou MARGEM_RECOMP_SEM_INCINERACAO quando ha acordo maior que a venda), usar mascara '999G990D00' em vez de '990D00' para evitar exibicao de #######%.**
+- ❌ **Como NÃO fazer**: `TO_CHAR(ROUND(PERC, 2), '990D00') || '%'`
+- ✅ **Como FAZER**: `TO_CHAR(ROUND(PERC, 2), '999G990D00') || '%'`
+
+### 📌 Lição #38 — Categoria: `PYTHON` (2026-12-14 11:28:28)
+- **Erro Identificado na Revisão**: Executor gerou texto de especificacao em Markdown em vez de codigo Python executavel.
+- **Regra Definitiva Aprendida**: **Na categoria python, sempre gerar codigo Python 100% executavel dentro de bloco python, nunca retornar apenas especificacao ou tabelas em texto.**
+
+### 📌 Lição #39 — Categoria: `SQL` (2026-12-14 16:43:42)
+- **Erro Identificado na Revisão**: Uso de CASE WHEN :DT2 IS NOT NULL em filtro de data e ausencia de XF.STATUS = 'A' no filtro de ALMOXARIFADO
+- **Regra Definitiva Aprendida**: **Usar TRUNC(:DT2) + 1 direto no filtro de periodo e manter XF.STATUS = 'A' sem join por NRODIVISAO em MAP_CATEGORIA**
+- ❌ **Como NÃO fazer**: `AND N.DTAEMISSAO < CASE WHEN :DT2 IS NOT NULL THEN (TRUNC(:DT2) + 1) END`
+- ✅ **Como FAZER**: `AND N.DTAEMISSAO < TRUNC(:DT2) + 1`
