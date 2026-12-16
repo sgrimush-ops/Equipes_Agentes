@@ -112,7 +112,7 @@ Este módulo possui regras estruturais fixas para garantir a integridade das mé
 
 ## 13. Base Principal do Ecossistema (`abase.txt` -> `abase.parquet`)
 - **Substituição Definitiva (`query.txt` / `query.parquet` -> `abase.txt` / `abase.parquet`):** Todo o ecossistema de leitura, processamento e sincronização utiliza exclusivamente `Aplicativos/import_querys/abase.txt` como arquivo de origem e `Aplicativos/import_querys/abase.parquet` como base consolidada (30 colunas, incluindo `GRUPO`, `SUBGRUPO`, `CATEGORIA`, `SUBCATEGORIA`, `EAN_PRINCIPAL`, `DATA_ULTIMA_ENTRADA`, além das colunas padrão de estoque, vendas e fornecedor).
-- **Pipeline de Geração e Envio (`1-data_base.py`):** O script `Aplicativos/import_querys/1-data_base.py` lê `abase.txt` (`sep=';'`, `encoding='latin1'`), gera `abase.parquet` e aciona `sync_query_to_sheets.py` e `upload_direto_banco.py` para enviar `abase.parquet` ao Google Sheets/AppSheet e ao servidor local (`192.168.50.211:8000`).
+- **Pipeline de Geração e Envio (`1.0-data_base.py` + `1.1-upload_direto_banco.py`):** O script `Aplicativos/import_querys/1.0-data_base.py` lê `abase.txt` (`sep=';'`, `encoding='latin1'`), gera `abase.parquet`, executa a preparação do supply no `GAM` e aciona `1.1-upload_direto_banco.py` para enviar `abase.parquet` ao servidor local (`192.168.50.211:8000/api/admin/upload-query`). De forma paralela, `Aplicativos/import_querys/convert_ean_dun.py` converte `ean_dun.txt` em `ean_dun.parquet` (eliminando todas as ocorrências de `EAN_DUN` duplicados com `keep=False`) e envia ao servidor via `/api/admin/upload-ean-dun`.
 - **Proibição de Regressão:** Novos scripts, queries ou documentações nunca devem voltar a referenciar `query.txt` ou `query.parquet`.
 
 

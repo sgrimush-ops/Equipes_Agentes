@@ -115,7 +115,7 @@ except Exception as e:
 # Executar a sincronização com o Servidor Local da Empresa
 print("\n[INFO] Iniciando sincronização com o Servidor Local da Empresa...")
 try:
-    upload_db_path = os.path.join(base_dir, 'upload_direto_banco.py')
+    upload_db_path = os.path.join(base_dir, '1.1-upload_direto_banco.py')
     subprocess.run([sys.executable, upload_db_path], check=True, cwd=base_dir)
 except Exception as e:
     print(f"⚠️ Aviso: Falha ao sincronizar com o servidor local: {e}")
