@@ -115,7 +115,15 @@ def incluir_excecao_no_json(nova_regra: dict, caminho_json: Path) -> list[dict]:
             if isinstance(conteudo, list):
                 regras = conteudo
 
-    regras.append(nova_regra)
+    # Regras de lojas específicas devem ficar antes das regras genéricas ("*")
+    if nova_regra.get('lojas') != ['*']:
+        indice_generica = next(
+            (i for i, r in enumerate(regras) if r.get('lojas') == ['*']),
+            len(regras),
+        )
+        regras.insert(indice_generica, nova_regra)
+    else:
+        regras.append(nova_regra)
     with open(caminho_json, 'w', encoding='utf-8') as f:
         json.dump(regras, f, ensure_ascii=False, indent=2)
         f.write('\n')

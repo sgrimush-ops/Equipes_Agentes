@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `241`
-- **Total de Lições Ensinadas pela IA Online**: `39`
-- **Última Atualização**: `16/12/2026 16:07:32`
+- **Total de Tarefas Executadas pelo Ollama**: `244`
+- **Total de Lições Ensinadas pela IA Online**: `40`
+- **Última Atualização**: `16/12/2026 17:32:58`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -245,3 +245,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Usar TRUNC(:DT2) + 1 direto no filtro de periodo e manter XF.STATUS = 'A' sem join por NRODIVISAO em MAP_CATEGORIA**
 - ❌ **Como NÃO fazer**: `AND N.DTAEMISSAO < CASE WHEN :DT2 IS NOT NULL THEN (TRUNC(:DT2) + 1) END`
 - ✅ **Como FAZER**: `AND N.DTAEMISSAO < TRUNC(:DT2) + 1`
+
+### 📌 Lição #40 — Categoria: `PYTHON` (2026-12-16 16:44:58)
+- **Erro Identificado na Revisão**: Ao receber pedido de criar script Python, o executor gerou especificacao em Markdown em vez de codigo Python executavel
+- **Regra Definitiva Aprendida**: **Quando a categoria for python e --saida apontar para um arquivo .py, retornar exclusivamente codigo Python valido e executavel sem texto ou markdown explicativo**
+- ❌ **Como NÃO fazer**: `**Comparativo de estoques e vendas - especificacao**`
+- ✅ **Como FAZER**: `from pathlib import Path\nimport pandas as pd\n...`

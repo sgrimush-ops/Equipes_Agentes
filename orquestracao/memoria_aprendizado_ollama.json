@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 241,
-  "total_licoes": 39,
+  "total_execucoes": 244,
+  "total_licoes": 40,
   "licoes": [
     {
       "id": 1,
@@ -352,6 +352,15 @@
       "regra_aprendida": "Usar TRUNC(:DT2) + 1 direto no filtro de periodo e manter XF.STATUS = 'A' sem join por NRODIVISAO em MAP_CATEGORIA",
       "exemplo_errado": "AND N.DTAEMISSAO < CASE WHEN :DT2 IS NOT NULL THEN (TRUNC(:DT2) + 1) END",
       "exemplo_correto": "AND N.DTAEMISSAO < TRUNC(:DT2) + 1"
+    },
+    {
+      "id": 40,
+      "data": "2026-12-16 16:44:58",
+      "categoria": "python",
+      "erro_observado": "Ao receber pedido de criar script Python, o executor gerou especificacao em Markdown em vez de codigo Python executavel",
+      "regra_aprendida": "Quando a categoria for python e --saida apontar para um arquivo .py, retornar exclusivamente codigo Python valido e executavel sem texto ou markdown explicativo",
+      "exemplo_errado": "**Comparativo de estoques e vendas - especificacao**",
+      "exemplo_correto": "from pathlib import Path\\nimport pandas as pd\\n..."
     }
   ]
 }
