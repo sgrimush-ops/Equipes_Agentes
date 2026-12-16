@@ -1,4 +1,4 @@
-﻿"""
+"""
 Resumo de E-mails com IA (Gemini)
 ==================================
 Uso:
