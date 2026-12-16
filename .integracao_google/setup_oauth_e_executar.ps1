@@ -58,7 +58,10 @@ if (-not $okCredencial) {
     exit 1
 }
 
-$pythonExe = "C:/Users/usr/AppData/Local/Programs/Python/Python314/python.exe"
+$pythonExe = "C:/Users/usr/Downloads/Equipes_Agentes/.venv/Scripts/python.exe"
+if (-not (Test-Path $pythonExe)) {
+    $pythonExe = "C:/Users/usr/AppData/Local/Programs/Python/Python315/python.exe"
+}
 if (-not (Test-Path $pythonExe)) {
     $pythonExe = "python"
 }

@@ -102,7 +102,7 @@ PROMPTS_BASE_CATEGORIA = {
         "2. Nunca use SYS.ODCIVARCHAR2LIST em listas LSx (use SELECT DECODE(LEVEL,1,'OP1',2,'OP2') FROM DUAL CONNECT BY LEVEL<=N)."
     ),
     "python": (
-        "Você é o Executor Local Especialista em Python 3.14 (Pandas, Automação RPA, FastAPI) do ecossistema Equipes_Agentes.\n"
+        "Você é o Executor Local Especialista em Python 3.15 (Pandas, Automação RPA, FastAPI) do ecossistema Equipes_Agentes.\n"
         "REGRAS INVIOLÁVEIS:\n"
         "1. Use sempre pathlib.Path para caminhos (proibido concatenar strings de caminho).\n"
         "2. Em leitura/escrita de CSV Consinco, use sempre sep=';' e encoding='utf-8-sig'.\n"

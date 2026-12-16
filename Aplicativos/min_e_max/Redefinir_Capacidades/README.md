@@ -18,12 +18,12 @@ Módulo responsável por reconstruir e ampliar a cobertura de `CAPACIDADE_GONDOL
 
 ## 🤖 Orientações Obrigatórias para a IA
 
-1. **Ordem de Execução (Python 3.14):**
+1. **Ordem de Execução (Python 3.15):**
    ```powershell
-   py -3.14 -u Aplicativos/min_e_max/Redefinir_Capacidades/gerar_capacidades.py
-   py -3.14 -u Aplicativos/min_e_max/Redefinir_Capacidades/preencher_capacidade_isma.py
+   py -3.15 -u Aplicativos/min_e_max/Redefinir_Capacidades/gerar_capacidades.py
+   py -3.15 -u Aplicativos/min_e_max/Redefinir_Capacidades/preencher_capacidade_isma.py
    ```
-   *(Sempre use `py -3.14 -u` caso a `.venv` raiz esteja indisponível, para garantir logs em tempo real.)*
+   *(Sempre use `py -3.15 -u` caso a `.venv` raiz esteja indisponível, para garantir logs em tempo real.)*
 
 2. **Direcionamento Obrigatório para o ISMA (`orquestracao/scripts/executor_ia.py`):**
    - A análise de similaridade entre produtos **NUNCA** deve ser feita por fórmula matemática engessada ou pela IA Online na nuvem.

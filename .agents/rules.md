@@ -1,4 +1,4 @@
-# Protocolo Mestre de Desenvolvimento (Python 3.14.3 64-bit)
+# Protocolo Mestre de Desenvolvimento (Python 3.15.2 64-bit)
 
 Este documento contém as regras obrigatórias para a criação e manutenção deste projeto. O agente deve ler este arquivo antes de cada interação.
 
