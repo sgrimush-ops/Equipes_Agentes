@@ -73,5 +73,23 @@
     "termos_excluir": [],
     "modo": "fixo",
     "dias": 1
+  },
+  {
+    "ativo": true,
+    "descricao": "Loja(s) 13 - CERV KAISER LT 473ML (1 dias fixos)",
+    "lojas": [
+      "13"
+    ],
+    "departamento": "BEBIDAS",
+    "prefixos": [
+      "CERV",
+      "KAISER"
+    ],
+    "termos_todos": [
+      "473ML"
+    ],
+    "termos_excluir": [],
+    "modo": "fixo",
+    "dias": 1
   }
 ]
