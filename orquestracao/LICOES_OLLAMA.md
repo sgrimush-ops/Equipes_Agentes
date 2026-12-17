@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `244`
-- **Total de Lições Ensinadas pela IA Online**: `40`
-- **Última Atualização**: `16/12/2026 17:32:58`
+- **Total de Tarefas Executadas pelo Ollama**: `246`
+- **Total de Lições Ensinadas pela IA Online**: `41`
+- **Última Atualização**: `17/12/2026 10:35:17`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -251,3 +251,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Quando a categoria for python e --saida apontar para um arquivo .py, retornar exclusivamente codigo Python valido e executavel sem texto ou markdown explicativo**
 - ❌ **Como NÃO fazer**: `**Comparativo de estoques e vendas - especificacao**`
 - ✅ **Como FAZER**: `from pathlib import Path\nimport pandas as pd\n...`
+
+### 📌 Lição #41 — Categoria: `SQL` (2026-12-17 10:24:47)
+- **Erro Identificado na Revisão**: Query iniciou com WITH sem SELECT * FROM, inventou colunas inexistentes em MAX_PARAMETROHIST/MAX_EMPRESA e deixou ponto e virgula no final
+- **Regra Definitiva Aprendida**: **No Consinco Consulta Criacao sempre envelopar CTEs com SELECT * FROM ( WITH ... ), usar apenas colunas reais do dicionario (MAX_PARAMETROHIST.VALOR, USUARIOMAQUINA; MAX_EMPRESA.NOMEREDUZIDO) e nunca terminar com ponto e virgula**
+- ❌ **Como NÃO fazer**: `WITH CTE AS (...) SELECT ... FROM CTE_USUARIOS_ADMIN U LEFT JOIN MAX_EMPRESA E ... ORDER BY H.DTAHORALTERACAO;`
+- ✅ **Como FAZER**: `SELECT * FROM ( WITH CTE AS (...) SELECT ... FROM CTE_ALTERACOES_PARAM H LEFT JOIN MAX_EMPRESA E ... ORDER BY H.DTAHORALTERACAO DESC )`

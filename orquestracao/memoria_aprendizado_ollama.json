@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 244,
-  "total_licoes": 40,
+  "total_execucoes": 246,
+  "total_licoes": 41,
   "licoes": [
     {
       "id": 1,
@@ -361,6 +361,15 @@
       "regra_aprendida": "Quando a categoria for python e --saida apontar para um arquivo .py, retornar exclusivamente codigo Python valido e executavel sem texto ou markdown explicativo",
       "exemplo_errado": "**Comparativo de estoques e vendas - especificacao**",
       "exemplo_correto": "from pathlib import Path\\nimport pandas as pd\\n..."
+    },
+    {
+      "id": 41,
+      "data": "2026-12-17 10:24:47",
+      "categoria": "sql",
+      "erro_observado": "Query iniciou com WITH sem SELECT * FROM, inventou colunas inexistentes em MAX_PARAMETROHIST/MAX_EMPRESA e deixou ponto e virgula no final",
+      "regra_aprendida": "No Consinco Consulta Criacao sempre envelopar CTEs com SELECT * FROM ( WITH ... ), usar apenas colunas reais do dicionario (MAX_PARAMETROHIST.VALOR, USUARIOMAQUINA; MAX_EMPRESA.NOMEREDUZIDO) e nunca terminar com ponto e virgula",
+      "exemplo_errado": "WITH CTE AS (...) SELECT ... FROM CTE_USUARIOS_ADMIN U LEFT JOIN MAX_EMPRESA E ... ORDER BY H.DTAHORALTERACAO;",
+      "exemplo_correto": "SELECT * FROM ( WITH CTE AS (...) SELECT ... FROM CTE_ALTERACOES_PARAM H LEFT JOIN MAX_EMPRESA E ... ORDER BY H.DTAHORALTERACAO DESC )"
     }
   ]
 }
