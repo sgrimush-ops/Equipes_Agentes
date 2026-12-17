@@ -1,0 +1,124 @@
+SELECT TBDOCTONFCE.NROEMPRESA LOJA,
+       TBDOCTONFCE.NROCHECKOUT PDV,
+       to_char(TBDOCTONFCE.DTAMOVIMENTO, 'DD/MM/YYYY') Data,
+       TBDOCTONFCE.VLRDOCTONFCE VLR_PDV,
+       TBMFLDOCTOFISCAL.VLRDOCTOFISCAL VLR_ABC,
+       TBFISCAL.VLRFISCAL FISCAL,
+       TBFISCALAUX.VLRFISCAL FISCAL_AUX,
+       TBFISCAL_SAT.VLRFISCAL_SAT,
+       TBTESOURARIA.Vlr_Tesouraria VLR_TES,
+       
+       (TBDOCTONFCE.VLRDOCTONFCE - TBMFLDOCTOFISCAL.VLRDOCTOFISCAL) DIF_PDV_ABC,
+       (TBMFLDOCTOFISCAL.VLRDOCTOFISCAL - nvl(TBFISCAL.VLRFISCAL, 0) -
+       nvl(TBFISCALAUX.VLRFISCAL, 0) - nvl(TBFISCAL_SAT.VLRFISCAL_SAT, 0)) DIF_ABC_FISCAL,
+       (TBDOCTONFCE.VLRDOCTONFCE - TBTESOURARIA.Vlr_Tesouraria) DIF_PDV_TES
+  FROM (SELECT A.NROEMPRESA,
+               A.NROCHECKOUT,
+               A.DTAMOVIMENTO,
+               SUM(C.VLRTOTAL) VLRDOCTONFCE,
+               'MONITOR'
+          FROM CONSINCOMONITOR.TB_DOCTO      A,
+                     CONSINCOMONITOR.TB_DOCTOCUPOM B,
+                     CONSINCOMONITOR.TB_DOCTOITEM  C,
+                     CONSINCOMONITOR.TB_DOCTONFE   D
+         WHERE A.ESPECIE = 'CF'
+           AND B.NROEMPRESA = A.NROEMPRESA
+           AND B.NROCHECKOUT = A.NROCHECKOUT
+           AND B.SEQDOCTO = A.SEQDOCTO
+           AND C.NROEMPRESA = A.NROEMPRESA
+           AND C.NROCHECKOUT = A.NROCHECKOUT
+           AND C.SEQDOCTO = A.SEQDOCTO
+           AND C.NROEMPRESA = D.NROEMPRESA (+)
+           AND C.NROCHECKOUT = D.NROCHECKOUT (+)
+           AND C.SEQDOCTO = D.SEQDOCTO (+)
+           AND B.STATUS = 'V'
+           AND C.STATUS = 'V'
+         GROUP BY A.NROEMPRESA, A.NROCHECKOUT, A.DTAMOVIMENTO) TBDOCTONFCE,
+       (SELECT A.NROEMPRESA,
+               A.NROCHECKOUT,
+               A.DTAMOVIMENTO,
+               SUM(B.VLRITEM + B.VLRACRESCIMO - B.VLRDESCONTO) VLRDOCTOFISCAL,
+               'SM'
+          FROM MFL_DOCTOFISCAL A, MFL_DFITEM B
+         WHERE A.NUMERODF = B.NUMERODF
+           AND A.SERIEDF = B.SERIEDF
+           AND A.NROSERIEECF = B.NROSERIEECF
+           AND A.NROEMPRESA = B.NROEMPRESA
+           AND A.MODELODF  IN (59, 65)
+           AND A.STATUSDF = 'V'
+           AND B.STATUSITEM = 'V'
+         GROUP BY A.NROEMPRESA, A.NROCHECKOUT, A.DTAMOVIMENTO) TBMFLDOCTOFISCAL,
+       (SELECT A.NROEMPRESA,
+               A.NROCHECKOUT,
+               A.DTAEMISSAO,
+               SUM(B.VLRTOTAL - B.VLRDESCONTO + B.VLRACRESCIMOS) VLRFISCAL,
+               'FISCAL'
+          FROM RF_NOTAMESTRE A, RF_NOTAITEM B
+         WHERE A.SEQNOTA = B.SEQNOTA
+           AND A.CODSITDOC = 0
+           AND A.CODMODELO = 65
+         GROUP BY A.NROEMPRESA, A.NROCHECKOUT, A.DTAEMISSAO) TBFISCAL,
+       (SELECT A.NROEMPRESA,
+               A.NROCHECKOUT,
+               A.DTAEMISSAO,
+               SUM(B.VLRTOTAL - B.VLRDESCONTO + B.VLRACRESCIMOS) VLRFISCAL,
+               'FISCALAUX'
+          FROM RF_AUXNOTAMESTR A, RF_AUXNOTAITEM B
+         WHERE A.SEQNOTA = B.SEQNOTA
+           AND (NVL(TRIM(:LT1), '0') IN ('0', '') OR INSTR(',' || UPPER(REPLACE(TRIM(:LT1), ' ', '')) || ',', ',' || TO_CHAR(A.NROEMPRESA) || ',') > 0)
+           AND A.DTAEMISSAO BETWEEN :DT1 AND :DT2
+           AND A.CODSITDOC = 0
+           AND A.CODMODELO = 65
+         GROUP BY A.NROEMPRESA, A.NROCHECKOUT, A.DTAEMISSAO) TBFISCALAUX,
+       
+       (select a.nroempresa,
+               a.nrocheckout,
+              a.dtaemissao DTAMOVIMENTO, 
+               sum(b.vlrtotal ) vlrfiscal_sat,
+               'FISCAL_SAT'
+          from rf_cupomeletronico a, rf_cupomeletronicoitem b
+         where a.seqcupom = b.seqcupom
+           and (NVL(TRIM(:LT1), '0') IN ('0', '') OR INSTR(',' || UPPER(REPLACE(TRIM(:LT1), ' ', '')) || ',', ',' || TO_CHAR(a.nroempresa) || ',') > 0)
+           and a.dtaemissao BETWEEN :DT1 AND :DT2
+           AND A.CODSITDOC = 0
+         GROUP BY A.NROEMPRESA, A.NROCHECKOUT, A.DTAEMISSAO) TBFISCAL_SAT,
+       
+       (SELECT a.Nroempresa,
+               a.Dtamovimento,
+               a.Nropdv,
+               SUM(a.Total) - NVL(MAX(det.VLR_ABATIMENTO), 0) Vlr_Tesouraria
+          FROM Fi_Tsmovtooperador a,
+               (SELECT b.Nroempresa,
+                       b.Nropdv,
+                       b.Dtamovimento,
+                       SUM(b.Valor) VLR_ABATIMENTO
+                  FROM Fi_Tsmovtoopedetalhe b
+                 WHERE (NVL(TRIM(:LT1), '0') IN ('0', '') OR INSTR(',' || UPPER(REPLACE(TRIM(:LT1), ' ', '')) || ',', ',' || TO_CHAR(b.Nroempresa) || ',') > 0)
+                   AND b.Dtamovimento BETWEEN :DT1 AND :DT2
+                   AND b.Codmovimento IN (4, 10)
+                   AND b.Tipo <> 'CHP'
+                 GROUP BY b.Nroempresa, b.Nropdv, b.Dtamovimento) det
+         WHERE (NVL(TRIM(:LT1), '0') IN ('0', '') OR INSTR(',' || UPPER(REPLACE(TRIM(:LT1), ' ', '')) || ',', ',' || TO_CHAR(a.Nroempresa) || ',') > 0)
+           AND a.Dtamovimento BETWEEN :DT1 AND :DT2
+           AND det.Nroempresa(+) = a.Nroempresa
+           AND det.Nropdv(+) = a.Nropdv
+           AND det.Dtamovimento(+) = a.Dtamovimento
+         GROUP BY a.Nroempresa, a.Dtamovimento, a.Nropdv) TBTESOURARIA
+ WHERE TBDOCTONFCE.NROEMPRESA = TBMFLDOCTOFISCAL.NROEMPRESA(+)
+   AND TBDOCTONFCE.NROCHECKOUT = TBMFLDOCTOFISCAL.NROCHECKOUT(+)
+   AND TBDOCTONFCE.DTAMOVIMENTO = TBMFLDOCTOFISCAL.DTAMOVIMENTO(+)
+   AND TBMFLDOCTOFISCAL.NROEMPRESA = TBFISCAL.NROEMPRESA(+)
+   AND TBMFLDOCTOFISCAL.NROCHECKOUT = TBFISCAL.NROCHECKOUT(+)
+   AND TBMFLDOCTOFISCAL.DTAMOVIMENTO = TBFISCAL.DTAEMISSAO(+)
+   AND TBMFLDOCTOFISCAL.NROEMPRESA = TBFISCALAUX.NROEMPRESA(+)
+   AND TBMFLDOCTOFISCAL.NROCHECKOUT = TBFISCALAUX.NROCHECKOUT(+)
+   AND TBMFLDOCTOFISCAL.DTAMOVIMENTO = TBFISCALAUX.DTAEMISSAO(+)
+   AND TBDOCTONFCE.NROEMPRESA = TBTESOURARIA.NROEMPRESA(+)
+   AND TBDOCTONFCE.NROCHECKOUT = TBTESOURARIA.NROPDV(+)
+   AND TBDOCTONFCE.DTAMOVIMENTO = TBTESOURARIA.DTAMOVIMENTO(+)
+   AND TBDOCTONFCE.NROEMPRESA = TBFISCAL_SAT.NROEMPRESA(+)
+   AND TBDOCTONFCE.NROCHECKOUT = TBFISCAL_SAT.NROCHECKOUT(+)
+   AND TBDOCTONFCE.DTAMOVIMENTO = TBFISCAL_SAT.DTAMOVIMENTO (+)
+   AND (NVL(TRIM(:LT1), '0') IN ('0', '') OR INSTR(',' || UPPER(REPLACE(TRIM(:LT1), ' ', '')) || ',', ',' || TO_CHAR(TBDOCTONFCE.NROEMPRESA) || ',') > 0)
+   AND TBDOCTONFCE.DTAMOVIMENTO BETWEEN :DT1 AND :DT2
+ ORDER BY 3,1,2

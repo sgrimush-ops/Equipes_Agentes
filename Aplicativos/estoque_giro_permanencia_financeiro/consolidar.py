@@ -1,4 +1,5 @@
 import calendar
+import re
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,8 @@ TXT_DIR = BASE_DIR / "txt_mes"
 CSV_SAIDA = BASE_DIR / "consolidado_mensal.csv"
 HTML_SAIDA = BASE_DIR / "dashboard_estoque_permanencia.html"
 
+PADRAO_MES_TXT = re.compile(r"^(\d{2})-(\d{4})\.txt$", re.IGNORECASE)
+
 COLUNAS_NUMERICAS = [
     "ESTQ_INICIAL_VLR",
     "ESTQ_FINAL_VLR",
@@ -23,6 +26,13 @@ COLUNAS_NUMERICAS = [
     "MARGEM_BRUTA_VLR",
     "GIRO_ESTOQUE",
     "MEDIA_PERMANENCIA_DIAS",
+    "ESTQ_LOJA_VLR",
+    "ESTQ_DEPOSITO_VLR",
+    "ESTQ_TROCA_VLR",
+    "ESTQ_OUTRO_VLR",
+    "ESTQ_ALMOXARIFADO_VLR",
+    "ESTQ_COMERCIAL_VLR",
+    "ESTQ_TOTAL_VLR",
 ]
 
 
@@ -41,82 +51,23 @@ def dias_da_competencia(comp: str) -> int:
     return calendar.monthrange(ano, mes)[1]
 
 
-def carregar_dados() -> pd.DataFrame:
-    arquivos = sorted(TXT_DIR.glob("*.txt"))
-    if not arquivos:
-        raise FileNotFoundError(f"Nenhum arquivo .txt encontrado em {TXT_DIR}")
-
-    frames = []
-    for arq in arquivos:
-        lido = None
-        for enc in ("utf-8-sig", "latin1"):
-            try:
-                lido = pd.read_csv(arq, sep=";", decimal=",", encoding=enc)
-                break
-            except UnicodeDecodeError:
-                continue
-        if lido is None:
-            raise ValueError(f"Nao foi possivel decodificar {arq.name}")
-        lido.columns = [c.strip() for c in lido.columns]
-        frames.append(lido)
-
-    df = pd.concat(frames, ignore_index=True)
-    df["NROEMPRESA"] = pd.to_numeric(df["NROEMPRESA"], errors="coerce").fillna(0).astype(int)
-    df["COMPETENCIA"] = df["COMPETENCIA"].astype(str).str.strip()
-    df["DEPARTAMENTO"] = df["DEPARTAMENTO"].astype(str).str.strip()
-
-    for col in COLUNAS_NUMERICAS:
-        if col in df.columns:
-            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
-        else:
-            df[col] = 0.0
-
-    df["DIAS_CALENDARIO"] = df["COMPETENCIA"].apply(dias_da_competencia)
-
-    # Detecta dias efetivos da competencia (ex: mes parcial ate dia 18) a partir da formula do SQL
-    mask_dias = (df["CMV_LIQUIDO"] > 100) & (df["ESTQ_MEDIO_VLR"] > 0) & (df["MEDIA_PERMANENCIA_DIAS"] > 0)
-    dias_calc = df.loc[mask_dias].copy()
-    dias_calc["DIAS_EST"] = (dias_calc["MEDIA_PERMANENCIA_DIAS"] * dias_calc["CMV_LIQUIDO"]) / dias_calc["ESTQ_MEDIO_VLR"]
-    mapa_dias = dias_calc.groupby("COMPETENCIA")["DIAS_EST"].median().round().astype(int).to_dict()
-
-    df["DIAS_MES"] = df["COMPETENCIA"].map(mapa_dias).fillna(df["DIAS_CALENDARIO"]).astype(int)
-    df["IS_PARCIAL"] = df["DIAS_MES"] < df["DIAS_CALENDARIO"]
-    df["COMPETENCIA_LBL"] = np.where(
-        df["IS_PARCIAL"],
-        df["COMPETENCIA"] + " (" + df["DIAS_MES"].astype(str) + "d)",
-        df["COMPETENCIA"],
-    )
-    df = df.sort_values(["NROEMPRESA", "COMPETENCIA", "DEPARTAMENTO"]).reset_index(drop=True)
-    df.to_csv(CSV_SAIDA, sep=";", decimal=",", encoding="utf-8-sig", index=False)
-    return df
+def extrair_competencia_nome(nome_arquivo: str) -> str:
+    m = PADRAO_MES_TXT.match(nome_arquivo.strip())
+    if not m:
+        raise ValueError(f"Nome de arquivo fora do padrao MM-AAAA.txt: {nome_arquivo}")
+    mes, ano = m.group(1), m.group(2)
+    return f"{ano}-{mes}"
 
 
-def agregar_rede(df: pd.DataFrame) -> pd.DataFrame:
-    cols_soma = [
-        "ESTQ_INICIAL_VLR",
-        "ESTQ_FINAL_VLR",
-        "ESTQ_SEM_GIRO_VLR",
-        "VLR_COMPRA",
-        "VENDA_LIQUIDA",
-        "CMV_LIQUIDO",
-        "MARGEM_BRUTA_VLR",
-    ]
-    rede = (
-        df.groupby(["COMPETENCIA", "COMPETENCIA_LBL", "IS_PARCIAL", "DEPARTAMENTO", "DIAS_MES"], as_index=False)[cols_soma]
-        .sum()
-    )
-    rede["ESTQ_MEDIO_VLR"] = (rede["ESTQ_INICIAL_VLR"] + rede["ESTQ_FINAL_VLR"]) / 2.0
-    rede["GIRO_ESTOQUE"] = np.where(
-        rede["ESTQ_MEDIO_VLR"] > 0,
-        rede["CMV_LIQUIDO"] / rede["ESTQ_MEDIO_VLR"],
-        0.0,
-    )
-    rede["MEDIA_PERMANENCIA_DIAS"] = np.where(
-        rede["CMV_LIQUIDO"] > 0,
-        (rede["ESTQ_MEDIO_VLR"] / rede["CMV_LIQUIDO"]) * rede["DIAS_MES"],
-        0.0,
-    )
-    return rede
+def ler_txt(caminho: Path) -> pd.DataFrame:
+    for enc in ("utf-8-sig", "latin1"):
+        try:
+            df = pd.read_csv(caminho, sep=";", decimal=",", encoding=enc)
+            df.columns = [c.strip() for c in df.columns]
+            return df
+        except UnicodeDecodeError:
+            continue
+    raise ValueError(f"Nao foi possivel decodificar {caminho.name}")
 
 
 def badge_permanencia(dias: float, cmv: float, estq_final: float) -> str:
@@ -133,19 +84,102 @@ def badge_permanencia(dias: float, cmv: float, estq_final: float) -> str:
     return f'<span class="badge {classe}">{fmt_num(dias, 1)} d</span>'
 
 
+def listar_arquivos_mensais() -> list[Path]:
+    mapa_arquivos: dict[str, Path] = {}
+    if TXT_DIR.exists():
+        for arq in sorted(TXT_DIR.glob("*.txt")):
+            mapa_arquivos[arq.name.lower()] = arq
+
+    for arq in sorted(BASE_DIR.glob("*.txt")):
+        if PADRAO_MES_TXT.match(arq.name):
+            mapa_arquivos[arq.name.lower()] = arq
+
+    if not mapa_arquivos:
+        raise FileNotFoundError(f"Nenhum arquivo .txt encontrado em {TXT_DIR} ou {BASE_DIR}")
+    return [mapa_arquivos[k] for k in sorted(mapa_arquivos.keys())]
+
+
+def carregar_dados() -> pd.DataFrame:
+    arquivos = listar_arquivos_mensais()
+    frames = []
+
+    for arq in arquivos:
+        lido = ler_txt(arq)
+        if "COMPETENCIA" not in lido.columns:
+            lido["COMPETENCIA"] = extrair_competencia_nome(arq.name)
+
+        if "ESTQ_FINAL_VLR" not in lido.columns and "ESTQ_TOTAL_VLR" in lido.columns:
+            lido["ESTQ_INICIAL_VLR"] = lido["ESTQ_TOTAL_VLR"]
+            lido["ESTQ_FINAL_VLR"] = lido["ESTQ_TOTAL_VLR"]
+            lido["ESTQ_MEDIO_VLR"] = lido["ESTQ_TOTAL_VLR"]
+            lido["MEDIA_PERMANENCIA_DIAS"] = lido.get("PERMANENCIA_TOTAL_DIAS", 0.0)
+
+        for col_loc in (
+            "ESTQ_LOJA_VLR",
+            "ESTQ_DEPOSITO_VLR",
+            "ESTQ_TROCA_VLR",
+            "ESTQ_OUTRO_VLR",
+            "ESTQ_ALMOXARIFADO_VLR",
+            "ESTQ_COMERCIAL_VLR",
+            "ESTQ_TOTAL_VLR",
+        ):
+            if col_loc not in lido.columns:
+                lido[col_loc] = 0.0
+
+        frames.append(lido)
+
+    df = pd.concat(frames, ignore_index=True)
+    df["NROEMPRESA"] = pd.to_numeric(df["NROEMPRESA"], errors="coerce").fillna(0).astype(int)
+    df["COMPETENCIA"] = df["COMPETENCIA"].astype(str).str.strip()
+    df["DEPARTAMENTO"] = df["DEPARTAMENTO"].astype(str).str.strip()
+
+    for col in COLUNAS_NUMERICAS:
+        if col in df.columns:
+            if df[col].dtype == object:
+                df[col] = df[col].astype(str).str.replace(",", ".", regex=False)
+            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+        else:
+            df[col] = 0.0
+
+    df["DIAS_CALENDARIO"] = df["COMPETENCIA"].apply(dias_da_competencia)
+
+    mask_dias = (df["CMV_LIQUIDO"] > 100) & (df["ESTQ_MEDIO_VLR"] > 0) & (df["MEDIA_PERMANENCIA_DIAS"] > 0)
+    dias_calc = df.loc[mask_dias].copy()
+    dias_calc["DIAS_EST"] = (dias_calc["MEDIA_PERMANENCIA_DIAS"] * dias_calc["CMV_LIQUIDO"]) / dias_calc["ESTQ_MEDIO_VLR"]
+    mapa_dias = dias_calc.groupby("COMPETENCIA")["DIAS_EST"].median().round().astype(int).to_dict()
+
+    df["DIAS_MES"] = df["COMPETENCIA"].map(mapa_dias).fillna(df["DIAS_CALENDARIO"]).astype(int)
+    df["IS_PARCIAL"] = df["DIAS_MES"] < df["DIAS_CALENDARIO"]
+    df["COMPETENCIA_LBL"] = np.where(
+        df["IS_PARCIAL"],
+        df["COMPETENCIA"] + " (" + df["DIAS_MES"].astype(str) + "d)",
+        df["COMPETENCIA"],
+    )
+
+    df = df.sort_values(["NROEMPRESA", "COMPETENCIA", "DEPARTAMENTO"]).reset_index(drop=True)
+    df.to_csv(CSV_SAIDA, sep=";", decimal=",", encoding="utf-8-sig", index=False)
+    return df
+
+
 def compilar_visao(view_id: str, nome_visao: str, curr_df: pd.DataFrame) -> str:
+    cols_soma = [
+        "ESTQ_INICIAL_VLR",
+        "ESTQ_FINAL_VLR",
+        "ESTQ_SEM_GIRO_VLR",
+        "VLR_COMPRA",
+        "VENDA_LIQUIDA",
+        "CMV_LIQUIDO",
+        "MARGEM_BRUTA_VLR",
+        "ESTQ_LOJA_VLR",
+        "ESTQ_DEPOSITO_VLR",
+        "ESTQ_TROCA_VLR",
+        "ESTQ_OUTRO_VLR",
+        "ESTQ_ALMOXARIFADO_VLR",
+        "ESTQ_COMERCIAL_VLR",
+        "ESTQ_TOTAL_VLR",
+    ]
     mensal = (
-        curr_df.groupby(["COMPETENCIA", "COMPETENCIA_LBL", "DIAS_MES"], as_index=False)[
-            [
-                "ESTQ_INICIAL_VLR",
-                "ESTQ_FINAL_VLR",
-                "ESTQ_SEM_GIRO_VLR",
-                "VLR_COMPRA",
-                "VENDA_LIQUIDA",
-                "CMV_LIQUIDO",
-                "MARGEM_BRUTA_VLR",
-            ]
-        ]
+        curr_df.groupby(["COMPETENCIA", "COMPETENCIA_LBL", "DIAS_MES"], as_index=False)[cols_soma]
         .sum()
         .sort_values("COMPETENCIA")
     )
@@ -161,12 +195,14 @@ def compilar_visao(view_id: str, nome_visao: str, curr_df: pd.DataFrame) -> str:
         0.0,
     )
 
-    ult_comp = mensal["COMPETENCIA"].iloc[-1]
-    ult_lbl = mensal["COMPETENCIA_LBL"].iloc[-1]
-    pri_comp = mensal["COMPETENCIA"].iloc[0]
-    estq_final_ult = float(mensal["ESTQ_FINAL_VLR"].iloc[-1])
+    ult = mensal.iloc[-1]
+    ult_comp = str(ult["COMPETENCIA"])
+    ult_lbl = str(ult["COMPETENCIA_LBL"])
+    pri_comp = str(mensal["COMPETENCIA"].iloc[0])
+
+    estq_final_ult = float(ult["ESTQ_FINAL_VLR"])
     estq_final_pri = float(mensal["ESTQ_FINAL_VLR"].iloc[0])
-    estq_sem_giro_ult = float(mensal["ESTQ_SEM_GIRO_VLR"].iloc[-1])
+    estq_sem_giro_ult = float(ult["ESTQ_SEM_GIRO_VLR"])
     pct_sem_giro = (estq_sem_giro_ult / estq_final_ult * 100.0) if estq_final_ult > 0 else 0.0
     var_estq_pct = ((estq_final_ult - estq_final_pri) / estq_final_pri * 100.0) if estq_final_pri > 0 else 0.0
 
@@ -179,7 +215,7 @@ def compilar_visao(view_id: str, nome_visao: str, curr_df: pd.DataFrame) -> str:
     pmr_periodo = (estq_medio_periodo / cmv_total * dias_total) if cmv_total > 0 else 0.0
     giro_medio_mensal = (float(mensal["CMV_LIQUIDO"].mean()) / estq_medio_periodo) if estq_medio_periodo > 0 else 0.0
 
-    # Grafico 1: Evolucao Mensal (Barras + Linha PMR)
+    # Grafico 1: Evolucao Mensal (Calculo oficial MRL_CUSTODIA)
     fig_evol = make_subplots(specs=[[{"secondary_y": True}]])
     fig_evol.add_trace(
         go.Bar(
@@ -238,43 +274,54 @@ def compilar_visao(view_id: str, nome_visao: str, curr_df: pd.DataFrame) -> str:
     fig_evol.update_yaxes(title_text="Permanência (Dias)", secondary_y=True, showgrid=False)
     html_evol = fig_evol.to_html(full_html=False, include_plotlyjs=False)
 
-    # Grafico 2: Heatmap Departamento x Competencia (Permanencia em Dias)
-    piv_pmr = curr_df.pivot_table(
-        index="DEPARTAMENTO",
-        columns="COMPETENCIA",
-        values="MEDIA_PERMANENCIA_DIAS",
-        aggfunc="sum",
-        fill_value=0.0,
+    # Grafico 2: Mapa de Calor de Permanencia (Dias) por Departamento x Competencia
+    dep_mensal = (
+        curr_df.groupby(["DEPARTAMENTO", "COMPETENCIA", "COMPETENCIA_LBL", "DIAS_MES"], as_index=False)[
+            ["ESTQ_INICIAL_VLR", "ESTQ_FINAL_VLR", "CMV_LIQUIDO"]
+        ]
+        .sum()
     )
-    piv_estq = curr_df.pivot_table(
-        index="DEPARTAMENTO",
-        columns="COMPETENCIA",
-        values="ESTQ_FINAL_VLR",
-        aggfunc="sum",
-        fill_value=0.0,
+    dep_mensal["ESTQ_MEDIO_DEP"] = (dep_mensal["ESTQ_INICIAL_VLR"] + dep_mensal["ESTQ_FINAL_VLR"]) / 2.0
+    dep_mensal["PERM_HEAT"] = np.where(
+        dep_mensal["CMV_LIQUIDO"] > 0,
+        (dep_mensal["ESTQ_MEDIO_DEP"] / dep_mensal["CMV_LIQUIDO"]) * dep_mensal["DIAS_MES"],
+        0.0,
     )
-    # Remove linhas completamente zeradas no periodo
-    mask_ativo = (piv_estq.sum(axis=1) > 0) | (piv_pmr.sum(axis=1) > 0)
-    piv_pmr = piv_pmr[mask_ativo]
-    # Ordena por maior estoque no ultimo mes
-    ordem_depts = (
-        curr_df.groupby("DEPARTAMENTO")["ESTQ_FINAL_VLR"]
-        .mean()
-        .reindex(piv_pmr.index)
-        .sort_values(ascending=True)
-        .index
+    ordem_comps = (
+        dep_mensal[["COMPETENCIA", "COMPETENCIA_LBL"]]
+        .drop_duplicates()
+        .sort_values("COMPETENCIA")["COMPETENCIA_LBL"]
+        .tolist()
     )
-    piv_pmr = piv_pmr.reindex(ordem_depts)
-    mapa_lbl = curr_df.drop_duplicates("COMPETENCIA").set_index("COMPETENCIA")["COMPETENCIA_LBL"].to_dict()
-    col_labels = [mapa_lbl.get(c, c) for c in piv_pmr.columns]
-
-    texto_heat = [[f"{fmt_num(val, 0)}d" if val > 0 else "-" for val in row] for row in piv_pmr.values]
+    ordem_deps = (
+        dep_mensal[dep_mensal["COMPETENCIA"] == ult_comp]
+        .groupby("DEPARTAMENTO")["ESTQ_FINAL_VLR"]
+        .sum()
+        .sort_values(ascending=False)
+        .index.tolist()
+    )
+    piv_heat = (
+        dep_mensal.pivot_table(
+            index="DEPARTAMENTO",
+            columns="COMPETENCIA_LBL",
+            values="PERM_HEAT",
+            aggfunc="sum",
+            fill_value=0.0,
+        )
+        .reindex(index=ordem_deps, columns=ordem_comps, fill_value=0.0)
+    )
+    piv_heat = piv_heat[(piv_heat.sum(axis=1) > 0)]
+    z_vals = piv_heat.values
+    text_vals = [
+        [f"{int(round(v)):,}d".replace(",", ".") if v > 0 else "-" for v in row]
+        for row in z_vals
+    ]
     fig_heat = go.Figure(
         data=go.Heatmap(
-            z=piv_pmr.values,
-            x=col_labels,
-            y=list(piv_pmr.index),
-            text=texto_heat,
+            z=z_vals,
+            x=piv_heat.columns.tolist(),
+            y=piv_heat.index.tolist(),
+            text=text_vals,
             texttemplate="%{text}",
             colorscale="RdYlGn_r",
             zmin=0,
@@ -283,298 +330,378 @@ def compilar_visao(view_id: str, nome_visao: str, curr_df: pd.DataFrame) -> str:
             hovertemplate="Dept: %{y}<br>Comp: %{x}<br>Permanência: %{z:.1f} dias<extra></extra>",
         )
     )
-    fig_heat.update_xaxes(type="category")
     fig_heat.update_layout(
         title=f"Mapa de Calor: Média de Permanência (Dias) por Departamento — {nome_visao}",
         template="plotly_white",
-        height=max(360, 34 * len(piv_pmr.index) + 110),
-        margin=dict(l=160, r=30, t=55, b=40),
+        height=max(320, len(piv_heat) * 34 + 100),
+        margin=dict(l=170, r=50, t=55, b=40),
+        yaxis=dict(autorange="reversed"),
+        xaxis=dict(type="category"),
     )
     html_heat = fig_heat.to_html(full_html=False, include_plotlyjs=False)
 
-    # Tabela Analitica
-    tab_df = curr_df.sort_values(["COMPETENCIA", "ESTQ_FINAL_VLR"], ascending=[False, False]).copy()
-    linhas_tb = []
-    for _, r in tab_df.iterrows():
-        badge = badge_permanencia(r["MEDIA_PERMANENCIA_DIAS"], r["CMV_LIQUIDO"], r["ESTQ_FINAL_VLR"])
-        linhas_tb.append(
-            f"<tr data-comp='{r['COMPETENCIA']}' data-dias='{int(r['DIAS_MES'])}' "
-            f"data-ei='{r['ESTQ_INICIAL_VLR']:.2f}' data-ef='{r['ESTQ_FINAL_VLR']:.2f}' "
-            f"data-em='{r['ESTQ_MEDIO_VLR']:.2f}' data-sg='{r['ESTQ_SEM_GIRO_VLR']:.2f}' "
-            f"data-co='{r['VLR_COMPRA']:.2f}' data-vd='{r['VENDA_LIQUIDA']:.2f}' "
-            f"data-cmv='{r['CMV_LIQUIDO']:.2f}' data-mg='{r['MARGEM_BRUTA_VLR']:.2f}'>"
-            f"<td>{r['COMPETENCIA_LBL']}</td>"
-            f"<td><b>{r['DEPARTAMENTO']}</b></td>"
-            f"<td class='num'>{fmt_brl(r['ESTQ_INICIAL_VLR'])}</td>"
-            f"<td class='num'>{fmt_brl(r['ESTQ_FINAL_VLR'])}</td>"
-            f"<td class='num'>{fmt_brl(r['ESTQ_MEDIO_VLR'])}</td>"
-            f"<td class='num'>{fmt_brl(r['ESTQ_SEM_GIRO_VLR'])}</td>"
-            f"<td class='num'>{fmt_brl(r['VLR_COMPRA'])}</td>"
-            f"<td class='num'>{fmt_brl(r['VENDA_LIQUIDA'])}</td>"
-            f"<td class='num'>{fmt_brl(r['CMV_LIQUIDO'])}</td>"
-            f"<td class='num'>{fmt_brl(r['MARGEM_BRUTA_VLR'])}</td>"
-            f"<td class='num'>{fmt_num(r['GIRO_ESTOQUE'], 2)}x</td>"
-            f"<td class='center'>{badge}</td>"
+    # Painel Informativo Separado: Estoque Hoje por Local (MRL_PRODUTOEMPRESA)
+    df_ult_dep = (
+        curr_df[curr_df["COMPETENCIA"] == ult_comp]
+        .groupby("DEPARTAMENTO", as_index=False)[cols_soma]
+        .sum()
+    )
+    tem_locais_hoje = float(df_ult_dep["ESTQ_TOTAL_VLR"].sum()) > 0
+    bloco_locais_html = ""
+    if tem_locais_hoje:
+        df_loc_plot = df_ult_dep[df_ult_dep["ESTQ_TOTAL_VLR"] > 0].sort_values("ESTQ_TOTAL_VLR", ascending=False)
+        fig_loc = go.Figure()
+        locais_cfg = [
+            ("ESTQ_LOJA_VLR", "Loja", "#2563eb"),
+            ("ESTQ_DEPOSITO_VLR", "Depósito", "#0ea5e9"),
+            ("ESTQ_TROCA_VLR", "Troca", "#a855f7"),
+            ("ESTQ_OUTRO_VLR", "Outros", "#f59e0b"),
+            ("ESTQ_ALMOXARIFADO_VLR", "Almoxarifado", "#64748b"),
+        ]
+        for col_loc, nome_loc, cor_loc in locais_cfg:
+            fig_loc.add_trace(
+                go.Bar(
+                    x=df_loc_plot["DEPARTAMENTO"],
+                    y=df_loc_plot[col_loc],
+                    name=nome_loc,
+                    marker_color=cor_loc,
+                    hovertemplate=f"%{{x}} | {nome_loc}: R$ %{{y:,.2f}}<extra></extra>",
+                )
+            )
+        estq_hoje_tot = float(df_ult_dep["ESTQ_TOTAL_VLR"].sum())
+        estq_hoje_com = float(df_ult_dep["ESTQ_COMERCIAL_VLR"].sum())
+        estq_hoje_troca = float(df_ult_dep["ESTQ_TROCA_VLR"].sum())
+        pct_troca = (estq_hoje_troca / estq_hoje_tot * 100.0) if estq_hoje_tot > 0 else 0.0
+        fig_loc.update_layout(
+            title=(
+                f"Posição Atual por Local (Informativo Hoje, sem interferir na série) — {nome_visao} "
+                f"| Comercial: {fmt_brl(estq_hoje_com)} | Troca: {fmt_brl(estq_hoje_troca)} ({fmt_num(pct_troca, 2)}%)"
+            ),
+            barmode="stack",
+            template="plotly_white",
+            height=360,
+            margin=dict(l=50, r=30, t=55, b=80),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        )
+        fig_loc.update_xaxes(type="category", tickangle=-25)
+        bloco_locais_html = f'<div class="card">{fig_loc.to_html(full_html=False, include_plotlyjs=False)}</div>'
+
+    # Tabela detalhada do historico mensal (calculo oficial)
+    df_tbl = (
+        curr_df.groupby(["COMPETENCIA", "COMPETENCIA_LBL", "DIAS_MES", "DEPARTAMENTO"], as_index=False)[cols_soma]
+        .sum()
+        .sort_values(["COMPETENCIA", "ESTQ_FINAL_VLR"], ascending=[False, False])
+    )
+    df_tbl["ESTQ_MEDIO_VLR"] = (df_tbl["ESTQ_INICIAL_VLR"] + df_tbl["ESTQ_FINAL_VLR"]) / 2.0
+    df_tbl["GIRO_ESTOQUE"] = np.where(
+        df_tbl["ESTQ_MEDIO_VLR"] > 0,
+        df_tbl["CMV_LIQUIDO"] / df_tbl["ESTQ_MEDIO_VLR"],
+        0.0,
+    )
+    df_tbl["MEDIA_PERMANENCIA_DIAS"] = np.where(
+        df_tbl["CMV_LIQUIDO"] > 0,
+        (df_tbl["ESTQ_MEDIO_VLR"] / df_tbl["CMV_LIQUIDO"]) * df_tbl["DIAS_MES"],
+        0.0,
+    )
+
+    linhas_tbl = []
+    for _, r in df_tbl.iterrows():
+        ei = float(r["ESTQ_INICIAL_VLR"])
+        ef = float(r["ESTQ_FINAL_VLR"])
+        em = float(r["ESTQ_MEDIO_VLR"])
+        sg = float(r["ESTQ_SEM_GIRO_VLR"])
+        co = float(r["VLR_COMPRA"])
+        vd = float(r["VENDA_LIQUIDA"])
+        cmv = float(r["CMV_LIQUIDO"])
+        mg = float(r["MARGEM_BRUTA_VLR"])
+        giro = float(r["GIRO_ESTOQUE"])
+        pmr = float(r["MEDIA_PERMANENCIA_DIAS"])
+        dias = int(r["DIAS_MES"])
+        comp = str(r["COMPETENCIA"])
+
+        linhas_tbl.append(
+            f'<tr data-ei="{ei:.2f}" data-ef="{ef:.2f}" data-em="{em:.2f}" '
+            f'data-sg="{sg:.2f}" data-co="{co:.2f}" data-vd="{vd:.2f}" '
+            f'data-cmv="{cmv:.2f}" data-mg="{mg:.2f}" data-comp="{comp}" data-dias="{dias}">'
+            f'<td>{r["COMPETENCIA_LBL"]}</td>'
+            f'<td style="font-weight:600">{r["DEPARTAMENTO"]}</td>'
+            f'<td class="num">{fmt_brl(ei)}</td>'
+            f'<td class="num" style="font-weight:600">{fmt_brl(ef)}</td>'
+            f'<td class="num">{fmt_brl(em)}</td>'
+            f'<td class="num">{fmt_brl(sg)}</td>'
+            f'<td class="num">{fmt_brl(co)}</td>'
+            f'<td class="num">{fmt_brl(vd)}</td>'
+            f'<td class="num">{fmt_brl(cmv)}</td>'
+            f'<td class="num">{fmt_brl(mg)}</td>'
+            f'<td class="num">{fmt_num(giro, 2)}x</td>'
+            f'<td class="num">{badge_permanencia(pmr, cmv, ef)}</td>'
             f"</tr>"
         )
-    linhas_html = "\n".join(linhas_tb)
 
-    sinal_var = "+" if var_estq_pct >= 0 else ""
+    display_inicial = "block" if view_id == "global_all" else "none"
     return f"""
-    <div class="kpi-grid">
-        <div class="kpi-card">
-            <div class="kpi-label">Estoque Final ({ult_lbl})</div>
-            <div class="kpi-value">{fmt_brl(estq_final_ult)}</div>
-            <div class="kpi-sub">{sinal_var}{fmt_num(var_estq_pct, 1)}% vs {pri_comp}</div>
+    <div id="view_{view_id}" class="sub-view" style="display:{display_inicial};">
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">Estoque Final ({ult_lbl})</div>
+                <div class="kpi-value">{fmt_brl(estq_final_ult)}</div>
+                <div class="kpi-sub">Var. vs {pri_comp}: {var_estq_pct:+.1f}%</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Sem Giro ({ult_lbl})</div>
+                <div class="kpi-value" style="color:#d97706">{fmt_brl(estq_sem_giro_ult)}</div>
+                <div class="kpi-sub">{fmt_num(pct_sem_giro, 1)}% do estoque final</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Estoque Médio ({pri_comp}..{ult_comp})</div>
+                <div class="kpi-value">{fmt_brl(estq_medio_periodo)}</div>
+                <div class="kpi-sub">Giro Médio Mensal: {fmt_num(giro_medio_mensal, 2)}x</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">CMV Líquido ({pri_comp}..{ult_comp})</div>
+                <div class="kpi-value">{fmt_brl(cmv_total)}</div>
+                <div class="kpi-sub">Margem Bruta: {fmt_num(margem_pct, 1)}%</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Permanência ({pri_comp}..{ult_comp})</div>
+                <div class="kpi-value" style="color:#dc2626">{fmt_num(pmr_periodo, 1)} dias</div>
+                <div class="kpi-sub">Base: Estoque Médio / CMV</div>
+            </div>
         </div>
-        <div class="kpi-card">
-            <div class="kpi-label">Estoque Médio Mensal</div>
-            <div class="kpi-value">{fmt_brl(estq_medio_periodo)}</div>
-            <div class="kpi-sub">Sem giro ({ult_lbl}): {fmt_brl(estq_sem_giro_ult)} ({fmt_num(pct_sem_giro, 1)}%)</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-label">CMV Líquido Acumulado</div>
-            <div class="kpi-value">{fmt_brl(cmv_total)}</div>
-            <div class="kpi-sub">Venda Líq: {fmt_brl(venda_total)} | Margem: {fmt_num(margem_pct, 1)}%</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-label">Permanência Média (PMR)</div>
-            <div class="kpi-value">{fmt_num(pmr_periodo, 1)} dias</div>
-            <div class="kpi-sub">Giro médio mensal: {fmt_num(giro_medio_mensal, 2)}x ({dias_total} dias no período)</div>
-        </div>
-    </div>
 
-    <div class="card">
-        {html_evol}
-    </div>
+        <div class="card">{html_evol}</div>
+        <div class="card">{html_heat}</div>
+        {bloco_locais_html}
 
-    <div class="card" style="margin-top: 16px;">
-        {html_heat}
-    </div>
-
-    <div class="card" style="margin-top: 16px;">
-        <div class="table-header">
-            <h3>Detalhamento Mês a Mês por Departamento — {nome_visao}</h3>
-            <input type="text" class="search-input" placeholder="Filtrar departamento ou mês (ex: 2026-10 ou BEBIDAS)..." oninput="filtrarTabela('{view_id}', this.value)" onkeyup="filtrarTabela('{view_id}', this.value)">
-        </div>
-        <div class="table-wrap">
-            <table id="tbl_{view_id}">
-                <thead>
-                    <tr>
-                        <th>Competência</th>
-                        <th>Departamento</th>
-                        <th class="num">Estq. Inicial</th>
-                        <th class="num">Estq. Final</th>
-                        <th class="num">Estq. Médio</th>
-                        <th class="num">Sem Giro</th>
-                        <th class="num">Compras</th>
-                        <th class="num">Venda Líq.</th>
-                        <th class="num">CMV Líq.</th>
-                        <th class="num">Margem Bruta</th>
-                        <th class="num">Giro</th>
-                        <th class="center">Permanência</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {linhas_html}
-                </tbody>
-                <tfoot id="tfoot_{view_id}">
-                    <tr>
-                        <td colspan="2">TOTAL (0 linhas)</td>
-                        <td class="num">R$ 0,00</td>
-                        <td class="num">R$ 0,00</td>
-                        <td class="num">R$ 0,00</td>
-                        <td class="num">R$ 0,00</td>
-                        <td class="num">R$ 0,00</td>
-                        <td class="num">R$ 0,00</td>
-                        <td class="num">R$ 0,00</td>
-                        <td class="num">R$ 0,00</td>
-                        <td class="num">0,00x</td>
-                        <td class="center">-</td>
-                    </tr>
-                </tfoot>
-            </table>
+        <div class="card">
+            <div class="table-header">
+                <h3>Histórico por Competência e Departamento — {nome_visao}</h3>
+                <input type="text" class="search-box" placeholder="Filtrar mês ou departamento..." oninput="filtrarTabela('{view_id}', this.value)">
+            </div>
+            <div class="table-wrap">
+                <table id="tbl_{view_id}">
+                    <thead>
+                        <tr>
+                            <th>Competência</th>
+                            <th>Departamento</th>
+                            <th class="num">Estq. Inicial</th>
+                            <th class="num">Estq. Final</th>
+                            <th class="num">Estq. Médio</th>
+                            <th class="num">Sem Giro</th>
+                            <th class="num">Compra</th>
+                            <th class="num">Venda Líquida</th>
+                            <th class="num">CMV Líquido</th>
+                            <th class="num">Margem Bruta</th>
+                            <th class="num">Giro</th>
+                            <th class="num">Permanência</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {''.join(linhas_tbl)}
+                    </tbody>
+                    <tfoot id="tfoot_{view_id}">
+                        <tr class="tfoot-row">
+                            <td colspan="2">TOTAL</td>
+                            <td class="num"></td>
+                            <td class="num"></td>
+                            <td class="num"></td>
+                            <td class="num"></td>
+                            <td class="num"></td>
+                            <td class="num"></td>
+                            <td class="num"></td>
+                            <td class="num"></td>
+                            <td class="num"></td>
+                            <td class="num"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
         </div>
     </div>
     """
 
 
 def gerar_dashboard(df: pd.DataFrame) -> None:
-    rede_df = agregar_rede(df)
+    opcoes_select = ['<option value="global">Todas as Lojas (Rede)</option>']
+    depts_ocultos = {"INATIVAR"}
+    df_clean = df[~df["DEPARTAMENTO"].str.strip().str.upper().isin(depts_ocultos)].copy()
 
-    visoes_html = []
-    opcoes_select = []
-
-    conteudo_global = compilar_visao("global", "Todas as Lojas (Consolidado Rede)", rede_df)
-    visoes_html.append(f'<div id="view_global" class="sub-view" style="display:block;">{conteudo_global}</div>')
-    opcoes_select.append('<option value="global">Todas as Lojas (Consolidado Rede)</option>')
+    visoes_html = [
+        compilar_visao("global_all", "Todas as Lojas (Rede)", df),
+        compilar_visao("global_clean", "Todas as Lojas (Rede) — Sem Inativar", df_clean),
+    ]
 
     for emp in sorted(df["NROEMPRESA"].unique()):
         df_emp = df[df["NROEMPRESA"] == emp]
+        df_emp_clean = df_clean[df_clean["NROEMPRESA"] == emp]
         vid = f"loja_{emp}"
-        titulo = f"Loja {emp}"
-        conteudo_emp = compilar_visao(vid, titulo, df_emp)
-        visoes_html.append(f'<div id="view_{vid}" class="sub-view" style="display:none;">{conteudo_emp}</div>')
-        opcoes_select.append(f'<option value="{vid}">{titulo}</option>')
+        nome = f"Loja {emp}"
+        opcoes_select.append(f'<option value="{vid}">{nome}</option>')
+        visoes_html.append(compilar_visao(f"{vid}_all", nome, df_emp))
+        visoes_html.append(compilar_visao(f"{vid}_clean", f"{nome} — Sem Inativar", df_emp_clean))
 
     html_final = f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Financeiro de Estoque, CMV e Permanência</title>
+    <title>Estoque Financeiro, CMV & Permanência por Departamento</title>
     <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
     <style>
-        :root {{
-            --bg: #f1f5f9;
-            --card: #ffffff;
-            --text: #0f172a;
-            --muted: #64748b;
-            --border: #e2e8f0;
-            --primary: #1d4ed8;
-        }}
         * {{ box-sizing: border-box; }}
         body {{
             margin: 0;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: var(--bg);
-            color: var(--text);
+            background: #f1f5f9;
+            color: #0f172a;
         }}
         .topbar {{
             position: sticky;
             top: 0;
-            z-index: 100;
+            z-index: 50;
             background: #0f172a;
-            color: #fff;
+            color: #f8fafc;
             padding: 14px 24px;
             display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
             align-items: center;
-            gap: 12px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.18);
         }}
         .topbar h1 {{
             margin: 0;
             font-size: 18px;
             font-weight: 600;
         }}
-        .topbar select {{
+        .topbar-controls {{
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }}
+        .toggle-btn {{
             padding: 8px 14px;
-            border-radius: 6px;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background: #1e293b;
+            color: #e2e8f0;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }}
+        .toggle-btn:hover {{
+            background: #334155;
+        }}
+        .toggle-btn.active {{
+            background: #2563eb;
+            border-color: #3b82f6;
+            color: #ffffff;
+        }}
+        #FiltroMestre {{
+            padding: 8px 12px;
+            border-radius: 8px;
             border: 1px solid #334155;
             background: #1e293b;
-            color: #fff;
+            color: #f8fafc;
             font-size: 14px;
             font-weight: 500;
             cursor: pointer;
         }}
         .container {{
-            max-width: 1560px;
+            max-width: 1480px;
             margin: 20px auto;
-            padding: 0 20px 40px;
+            padding: 0 18px 40px;
         }}
         .kpi-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 16px;
-            margin-bottom: 16px;
+            grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
         }}
         .kpi-card {{
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 16px 18px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px 16px;
+            box-shadow: 0 1px 3px rgba(15,23,42,0.04);
         }}
         .kpi-label {{
             font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-            color: var(--muted);
+            color: #64748b;
             font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
         }}
         .kpi-value {{
-            font-size: 24px;
+            font-size: 20px;
             font-weight: 700;
             margin: 6px 0 4px;
-            color: var(--text);
+            color: #0f172a;
         }}
         .kpi-sub {{
-            font-size: 12.5px;
-            color: var(--muted);
-        }}
-        .chart-grid-2 {{
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
-            gap: 16px;
+            font-size: 12px;
+            color: #64748b;
         }}
         .card {{
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 10px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
             padding: 16px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            margin-bottom: 18px;
+            box-shadow: 0 1px 3px rgba(15,23,42,0.04);
         }}
         .table-header {{
             display: flex;
-            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            gap: 12px;
             margin-bottom: 12px;
+            gap: 12px;
+            flex-wrap: wrap;
         }}
-        .table-header h3 {{ margin: 0; font-size: 16px; }}
-        .search-input {{
-            padding: 8px 12px;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            width: 320px;
-            max-width: 100%;
+        .table-header h3 {{
+            margin: 0;
+            font-size: 16px;
+        }}
+        .search-box {{
+            padding: 7px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
             font-size: 13px;
+            width: 240px;
         }}
         .table-wrap {{
             overflow-x: auto;
             max-height: 540px;
-            overflow-y: auto;
-            border: 1px solid var(--border);
-            border-radius: 8px;
         }}
         table {{
             width: 100%;
             border-collapse: collapse;
-            font-size: 13px;
+            font-size: 12.5px;
         }}
-        thead th {{
+        th, td {{
+            padding: 9px 10px;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }}
+        th {{
+            background: #f8fafc;
+            color: #334155;
+            font-weight: 600;
+            text-align: left;
             position: sticky;
             top: 0;
-            background: #f8fafc;
-            border-bottom: 2px solid var(--border);
-            padding: 10px 10px;
-            text-align: left;
-            font-weight: 600;
-            color: #334155;
-            white-space: nowrap;
-        }}
-        tbody td {{
-            padding: 8px 10px;
-            border-bottom: 1px solid #f1f5f9;
-            white-space: nowrap;
-        }}
-        tbody tr:hover {{ background: #f8fafc; }}
-        tfoot td {{
-            position: sticky;
-            bottom: 0;
-            background: #e2e8f0;
-            color: #0f172a;
-            font-weight: 700;
-            padding: 10px 10px;
-            border-top: 2px solid #94a3b8;
-            white-space: nowrap;
             z-index: 2;
         }}
-        .num {{ text-align: right; font-variant-numeric: tabular-nums; }}
-        .center {{ text-align: center; }}
+        th.num, td.num {{ text-align: right; }}
+        tbody tr:hover {{ background: #f8fafc; }}
+        .tfoot-row td {{
+            background: #f1f5f9;
+            font-weight: 700;
+            border-top: 2px solid #cbd5e1;
+            position: sticky;
+            bottom: 0;
+            z-index: 2;
+        }}
         .badge {{
             display: inline-block;
             padding: 3px 8px;
@@ -591,11 +718,16 @@ def gerar_dashboard(df: pd.DataFrame) -> None:
 <body>
     <div class="topbar">
         <h1>Estoque Financeiro, CMV & Permanência por Departamento</h1>
-        <div>
-            <label for="FiltroMestre" style="font-size:13px;color:#cbd5e1;margin-right:8px;">Visão:</label>
-            <select id="FiltroMestre" onchange="trocarVisao()">
-                {''.join(opcoes_select)}
-            </select>
+        <div class="topbar-controls">
+            <button id="BtnFiltroDepts" type="button" class="toggle-btn" onclick="alternarFiltroDepts()">
+                Ocultar Inativar
+            </button>
+            <div>
+                <label for="FiltroMestre" style="font-size:13px;color:#cbd5e1;margin-right:8px;">Visão:</label>
+                <select id="FiltroMestre" onchange="trocarVisao()">
+                    {''.join(opcoes_select)}
+                </select>
+            </div>
         </div>
     </div>
 
@@ -604,11 +736,28 @@ def gerar_dashboard(df: pd.DataFrame) -> None:
     </div>
 
     <script>
+        var ocultarInativos = false;
+
+        function alternarFiltroDepts() {{
+            ocultarInativos = !ocultarInativos;
+            var btn = document.getElementById("BtnFiltroDepts");
+            if (ocultarInativos) {{
+                btn.classList.add("active");
+                btn.textContent = "Sem Inativar (Ativo)";
+            }} else {{
+                btn.classList.remove("active");
+                btn.textContent = "Ocultar Inativar";
+            }}
+            trocarVisao();
+        }}
+
         function trocarVisao() {{
             var selecionado = document.getElementById("FiltroMestre").value;
+            var sufixo = ocultarInativos ? "_clean" : "_all";
+            var alvo = "view_" + selecionado + sufixo;
             var abas = document.getElementsByClassName("sub-view");
             for (var i = 0; i < abas.length; i++) {{
-                abas[i].style.display = (abas[i].id === "view_" + selecionado) ? "block" : "none";
+                abas[i].style.display = (abas[i].id === alvo) ? "block" : "none";
             }}
             window.dispatchEvent(new Event('resize'));
         }}
@@ -702,7 +851,10 @@ def main() -> None:
     gerar_dashboard(df)
     print(f"Consolidado CSV salvo em: {CSV_SAIDA}")
     print(f"Dashboard HTML salvo em: {HTML_SAIDA}")
-    print(f"Linhas processadas: {len(df)} | Lojas: {sorted(df['NROEMPRESA'].unique().tolist())} | Meses: {sorted(df['COMPETENCIA'].unique().tolist())}")
+    print(
+        f"Linhas processadas: {len(df)} | Lojas: {sorted(df['NROEMPRESA'].unique().tolist())} | "
+        f"Meses: {sorted(df['COMPETENCIA'].unique().tolist())}"
+    )
 
 
 if __name__ == "__main__":
