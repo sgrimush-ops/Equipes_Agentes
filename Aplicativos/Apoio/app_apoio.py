@@ -6,7 +6,7 @@ PAINEL DE APOIO OPERACIONAL - CENTRAL DE AUTOMAÇÕES E CONSULTAS
 Interface gráfica desenvolvida nos mesmos padrões visuais do GAM (Tkinter).
 
 Ações integradas:
-1. Executar '1-data_query.py' (import_querys)
+1. Executar '1.0-data_base.py' (import_querys)
 2. Executar '1-min_max.py' (min_e_max) com parâmetros solicitados graficamente
    e abertura automática de 'ajustepp.xlsx' ao terminar
 3. Abrir 'capacidade.xlsx' (min_e_max) diretamente no Excel
@@ -48,7 +48,7 @@ class PainelApoioApp:
         self.base_dir = Path(__file__).resolve().parent
         self.aplicativos_dir = self.base_dir.parent
 
-        self.path_data_query = self.aplicativos_dir / "import_querys" / "1-data_query.py"
+        self.path_data_query = self.aplicativos_dir / "import_querys" / "1.0-data_base.py"
         self.path_min_max = self.aplicativos_dir / "min_e_max" / "1-min_max.py"
         self.path_capacidade = self.aplicativos_dir / "min_e_max" / "capacidade.xlsx"
         self.path_gam = self.aplicativos_dir / "GAM" / "gam.py"
@@ -137,7 +137,7 @@ class PainelApoioApp:
         content_frame = tk.Frame(self.root, bg="#f0f0f0", padx=14, pady=10)
         content_frame.pack(fill="x")
 
-        # --- AÇÃO 1: 1-data_query.py ---
+        # --- AÇÃO 1: 1.0-data_base.py ---
         card_query = tk.LabelFrame(
             content_frame,
             text=" 1. Importação & Tratamento de Dados ",
@@ -162,7 +162,7 @@ class PainelApoioApp:
 
         self.btn_exec_query = tk.Button(
             card_query,
-            text="▶ Executar Data Query (1-data_query.py)",
+            text="▶ Executar Data Base (1.0-data_base.py)",
             command=self.acao_executar_data_query,
             bg="#1976D2",
             fg="white",
@@ -440,7 +440,7 @@ class PainelApoioApp:
     def verificar_arquivos_iniciais(self):
         """Verifica se os arquivos e scripts esperados existem no workspace."""
         for label, path in [
-            ("1-data_query.py", self.path_data_query),
+            ("1.0-data_base.py", self.path_data_query),
             ("1-min_max.py", self.path_min_max),
             ("capacidade.xlsx", self.path_capacidade),
             ("gam.py", self.path_gam)
@@ -544,7 +544,7 @@ class PainelApoioApp:
     # AÇÕES DOS BOTÕES
     # =========================================================================
     def acao_executar_data_query(self):
-        """1º Botão: Executa 1-data_query.py em segundo plano."""
+        """1º Botão: Executa 1.0-data_base.py em segundo plano."""
         if self.is_running:
             messagebox.showwarning("Aviso", "Já existe uma automação em andamento.")
             return
@@ -557,7 +557,7 @@ class PainelApoioApp:
 
         self.iniciar_subprocesso(
             script_path=self.path_data_query,
-            titulo="Data Query (1-data_query.py)",
+            titulo="Data Base (1.0-data_base.py)",
             ao_finalizar_callback=None
         )
 
