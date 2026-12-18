@@ -1,7 +1,6 @@
 import os
 import sys
 import json
-import sqlite3
 import re
 import time
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -17,10 +16,11 @@ except Exception:
     pass
 
 from mentor_ai import ollama_mentor, GEMINI_MODELS
+from db_engine import get_db_connection, list_tables, get_table_info, PARQUET_DIR
 
 PORT = 8550
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, 'database', 'banco_simulador_consinco.db')
+DB_PATH = PARQUET_DIR
 STATIC_DIR = os.path.join(BASE_DIR, 'static')
 
 # -------------------------------------------------------------
@@ -188,37 +188,6 @@ def oracle_regexp_replace(val, pattern, replacement=''):
         return None
     return re.sub(str(pattern), str(replacement), str(val))
 
-def get_db_connection():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    # Registrar funções Oracle
-    conn.create_function("NVL", 2, oracle_nvl)
-    conn.create_function("NVL2", 3, oracle_nvl2)
-    conn.create_function("TO_CHAR", 1, oracle_to_char)
-    conn.create_function("TO_CHAR", 2, oracle_to_char)
-    conn.create_function("TO_NUMBER", 1, oracle_to_number)
-    conn.create_function("TO_DATE", 1, oracle_to_date)
-    conn.create_function("TO_DATE", 2, oracle_to_date)
-    conn.create_function("TRUNC", 1, oracle_trunc)
-    conn.create_function("TRUNC", 2, oracle_trunc)
-    conn.create_function("SYSDATE", 0, oracle_sysdate)
-    conn.create_function("INSTR", 2, oracle_instr)
-    conn.create_function("INSTR", 3, oracle_instr)
-    conn.create_function("SUBSTR", 2, oracle_substr)
-    conn.create_function("SUBSTR", 3, oracle_substr)
-    conn.create_function("DECODE", -1, oracle_decode)
-    conn.create_function("REGEXP_LIKE", 2, oracle_regexp_like)
-    conn.create_function("REGEXP_SUBSTR", 2, oracle_regexp_substr)
-    conn.create_function("REGEXP_REPLACE", 2, lambda v, p: oracle_regexp_replace(v, p, ''))
-    conn.create_function("REGEXP_REPLACE", 3, oracle_regexp_replace)
-    conn.create_function("TRANSLATE", 3, oracle_translate)
-    conn.create_function("INITCAP", 1, oracle_initcap)
-    conn.create_function("LPAD", 2, lambda v, l: oracle_lpad(v, l, ' '))
-    conn.create_function("LPAD", 3, oracle_lpad)
-    conn.create_function("RPAD", 2, lambda v, l: oracle_rpad(v, l, ' '))
-    conn.create_function("RPAD", 3, oracle_rpad)
-    return conn
-
 def transpile_oracle_merge(sql):
     if not re.search(r'^\s*MERGE\s+INTO\b', sql, flags=re.IGNORECASE):
         return sql
@@ -346,9 +315,9 @@ def preprocess_oracle_sql(sql, binds=None):
     # 5. Normalizar SYSDATE sem parênteses para SYSDATE()
     clean_sql = re.sub(r'\bSYSDATE\b(?!\s*\()', 'SYSDATE()', clean_sql, flags=re.IGNORECASE)
 
-    # 5.1 Transpilar aritmética de datas Oracle para SQLite (TRUNC(:DT) + N / TRUNC(:DT) - N)
-    clean_sql = re.sub(r"TRUNC\s*\(\s*(:\w+)\s*\)\s*\+\s*(\d+)", r"DATE(\1, '+\2 day')", clean_sql, flags=re.IGNORECASE)
-    clean_sql = re.sub(r"TRUNC\s*\(\s*(:\w+)\s*\)\s*-\s*(\d+)", r"DATE(\1, '-\2 day')", clean_sql, flags=re.IGNORECASE)
+    # 5.1 Transpilar aritmética de datas Oracle para DuckDB (TRUNC(:DT) + N / TRUNC(:DT) - N)
+    clean_sql = re.sub(r"TRUNC\s*\(\s*(:\w+)\s*\)\s*\+\s*(\d+)", r"(TRY_CAST(\1 AS DATE) + INTERVAL '\2' DAY)", clean_sql, flags=re.IGNORECASE)
+    clean_sql = re.sub(r"TRUNC\s*\(\s*(:\w+)\s*\)\s*-\s*(\d+)", r"(TRY_CAST(\1 AS DATE) - INTERVAL '\2' DAY)", clean_sql, flags=re.IGNORECASE)
 
     # 6. Injetar Binds (:NROEMPRESA, :NR1..4, :LS1..4, :LT1..4, :DT1..4)
     param_matches = re.findall(r':([A-Za-z0-9_]+)', clean_sql)
@@ -493,7 +462,19 @@ def analyze_consinco_rules(raw_sql):
                 'suggestion': 'Agregue MRL_CUSTODIA por SEQPRODUTO e NROEMPRESA em uma subquery ou CTE antes do JOIN.'
             })
 
-    # Regra 10: Sintaxe Incompleta na Cláusula WHERE / LIKE (Prevenção de ORA-00933)
+    # Regra 10: Vírgula sobrando antes do FROM (ORA-00936 no Oracle)
+    sql_sem_comentarios = re.sub(r'--[^\r\n]*', '', raw_sql)
+    sql_sem_comentarios = re.sub(r'/\*.*?\*/', '', sql_sem_comentarios, flags=re.DOTALL)
+    sql_sem_strings = re.sub(r"'(?:''|[^'])*'", "''", sql_sem_comentarios)
+    if re.search(r',\s*\bFROM\b', sql_sem_strings, flags=re.IGNORECASE):
+        alerts.append({
+            'type': 'danger',
+            'rule': 'ORA-00936: Vírgula sobrando antes do FROM',
+            'message': 'Há uma vírgula após a última coluna antes da cláusula FROM. O DuckDB tolera, mas o Oracle/Consinco rejeita com ORA-00936: missing expression.',
+            'suggestion': 'Remova a vírgula da última coluna listada no SELECT antes do FROM.'
+        })
+
+    # Regra 11: Sintaxe Incompleta na Cláusula WHERE / LIKE (Prevenção de ORA-00933)
     sql_clean_spaces = re.sub(r'\s+', ' ', sql_upper)
     if re.search(r'\b(?:WHERE|AND|OR)\s+LIKE\b', sql_clean_spaces) or re.search(r'\bWHERE\s+[A-Za-z0-9_.]+\s+(?:AND|OR)\b', sql_clean_spaces):
         alerts.append({
@@ -791,6 +772,8 @@ class ConsincoSimulatorHandler(SimpleHTTPRequestHandler):
             self.handle_ai_save_config(data)
         elif parsed.path == '/api/ai/test_gemini':
             self.handle_ai_test_gemini(data)
+        elif parsed.path == '/api/ai/test_isma':
+            self.handle_ai_test_isma(data)
         else:
             self.send_error(404, "Endpoint nao encontrado")
 
@@ -848,6 +831,21 @@ class ConsincoSimulatorHandler(SimpleHTTPRequestHandler):
 
         alerts = analyze_consinco_rules(raw_sql)
         processed_sql = preprocess_oracle_sql(raw_sql, binds)
+
+        # Validação estrita Oracle (bloqueia sintaxes toleradas pelo DuckDB mas inválidas no Oracle)
+        sql_no_comments = re.sub(r'--[^\r\n]*', '', raw_sql)
+        sql_no_comments = re.sub(r'/\*.*?\*/', '', sql_no_comments, flags=re.DOTALL)
+        sql_no_strings = re.sub(r"'(?:''|[^'])*'", "''", sql_no_comments)
+        if re.search(r',\s*\bFROM\b', sql_no_strings, flags=re.IGNORECASE):
+            self.send_json({
+                'success': False,
+                'error': 'ORA-00936: missing expression -> Vírgula sobrando antes da cláusula FROM. No Oracle, remova a vírgula após a última coluna do SELECT.',
+                'raw_error': 'ORA-00936: missing expression (trailing comma before FROM)',
+                'execution_time_ms': 0,
+                'processed_sql': processed_sql,
+                'alerts': alerts
+            }, status=200)
+            return
 
         start_time = time.time()
         try:
@@ -911,11 +909,12 @@ class ConsincoSimulatorHandler(SimpleHTTPRequestHandler):
             
             # Formatar erro em estilo Oracle Didático
             ora_code = "ORA-00900"
-            if "no such column" in error_msg:
+            err_low = error_msg.lower()
+            if "no such column" in err_low or "referenced column" in err_low or "does not have a column" in err_low:
                 ora_code = "ORA-00904: invalid identifier"
-            elif "no such table" in error_msg:
+            elif "no such table" in err_low or ("table with name" in err_low and "does not exist" in err_low):
                 ora_code = "ORA-00942: table or view does not exist"
-            elif "syntax error" in error_msg:
+            elif "syntax error" in err_low or "parser error" in err_low:
                 ora_code = "ORA-00933: SQL command not properly ended"
             elif "ambiguous column" in error_msg:
                 ora_code = "ORA-00918: column ambiguously defined"
@@ -954,14 +953,12 @@ class ConsincoSimulatorHandler(SimpleHTTPRequestHandler):
     def handle_get_tables(self):
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name != 'colunas' AND name NOT LIKE 'sqlite_%' ORDER BY name")
         tables = []
-        for row in cursor.fetchall():
-            t_name = row[0]
+        for t_name in list_tables(include_colunas=False):
             try:
-                cursor.execute(f"SELECT count(*) FROM {t_name}")
+                cursor.execute(f'SELECT count(*) FROM "{t_name}"')
                 cnt = cursor.fetchone()[0]
-            except:
+            except Exception:
                 cnt = 0
             if cnt > 0:
                 tables.append({'name': t_name, 'row_count': cnt})
@@ -971,26 +968,16 @@ class ConsincoSimulatorHandler(SimpleHTTPRequestHandler):
     def handle_get_table_info(self, tbl_name):
         conn = get_db_connection()
         cursor = conn.cursor()
-        
-        cursor.execute(f"PRAGMA table_info({tbl_name})")
-        cols = []
-        for c in cursor.fetchall():
-            cols.append({
-                'cid': c[0],
-                'name': c[1],
-                'type': c[2],
-                'notnull': bool(c[3]),
-                'pk': bool(c[5])
-            })
-            
+        cols = get_table_info(tbl_name)
+
         try:
-            cursor.execute(f"SELECT * FROM {tbl_name} LIMIT 20")
+            cursor.execute(f'SELECT * FROM "{tbl_name}" LIMIT 20')
             sample_columns = [desc[0] for desc in cursor.description]
             sample_rows = [list(r) for r in cursor.fetchall()]
-        except:
+        except Exception:
             sample_columns = []
             sample_rows = []
-            
+
         conn.close()
         self.send_json({
             'table': tbl_name,
@@ -1675,26 +1662,48 @@ class ConsincoSimulatorHandler(SimpleHTTPRequestHandler):
     def handle_ai_get_config(self):
         gemini_key = ollama_mentor.get_gemini_key()
         masked_key = gemini_key[:6] + "..." + gemini_key[-4:] if len(gemini_key) > 10 else ("***" if gemini_key else "")
+        isma_url, isma_user, _, isma_verify_ssl = ollama_mentor.get_isma_config()
         self.send_json({
             'has_gemini_key': bool(gemini_key),
             'masked_key': masked_key,
             'current_model': ollama_mentor.current_model,
-            'provider': 'gemini' if ollama_mentor.is_gemini_model() else 'ollama',
-            'gemini_models': GEMINI_MODELS
+            'provider': ollama_mentor.get_provider(),
+            'gemini_models': GEMINI_MODELS,
+            'isma_configured': ollama_mentor.is_isma_configured(),
+            'isma_url': isma_url,
+            'isma_user': isma_user,
+            'isma_verify_ssl': isma_verify_ssl,
+            'isma_models': ollama_mentor.isma_models,
+            'isma_model_labels': ollama_mentor.isma_model_labels
         })
 
     def handle_ai_save_config(self, data):
-        gemini_key = data.get('gemini_api_key', '').strip()
-        model_name = data.get('model', '').strip()
+        gemini_key = (data.get('gemini_api_key') or '').strip()
+        model_name = (data.get('model') or '').strip()
+        isma_url = data.get('isma_url')
+        isma_user = data.get('isma_user')
+        isma_password = data.get('isma_password')
+        isma_verify_ssl = data.get('isma_verify_ssl')
+
+        if any(v is not None for v in (isma_url, isma_user, isma_password, isma_verify_ssl)):
+            ollama_mentor.set_isma_config(
+                url=isma_url,
+                user=isma_user,
+                password=isma_password if isma_password else None,
+                verify_ssl=isma_verify_ssl
+            )
         if gemini_key:
             ollama_mentor.set_gemini_key(gemini_key)
         if model_name:
             ollama_mentor.set_model(model_name)
+
         self.send_json({
             'success': True,
             'message': 'Configurações de IA salvas com sucesso!',
             'current_model': ollama_mentor.current_model,
-            'has_gemini_key': bool(ollama_mentor.get_gemini_key())
+            'provider': ollama_mentor.get_provider(),
+            'has_gemini_key': bool(ollama_mentor.get_gemini_key()),
+            'isma_configured': ollama_mentor.is_isma_configured()
         })
 
     def handle_ai_test_gemini(self, data):
@@ -1703,11 +1712,22 @@ class ConsincoSimulatorHandler(SimpleHTTPRequestHandler):
         result = ollama_mentor.test_gemini_connection(api_key=api_key, model=model)
         self.send_json(result)
 
+    def handle_ai_test_isma(self, data):
+        url = (data.get('isma_url') or '').strip() or None
+        user = (data.get('isma_user') or '').strip() or None
+        password = (data.get('isma_password') or '').strip() or None
+        verify_ssl = data.get('isma_verify_ssl')
+        model = (data.get('model') or '').strip() or None
+        result = ollama_mentor.test_isma_connection(
+            url=url, user=user, password=password, verify_ssl=verify_ssl, model=model
+        )
+        self.send_json(result)
+
 def run_server():
     print("=======================================================")
     print("INICIANDO ZONA SQL - SIMULADOR & MENTOR CONSINCO")
     print(f"Servidor rodando em: http://127.0.0.1:{PORT}")
-    print(f"Banco Conectado: {DB_PATH}")
+    print(f"Banco Conectado (DuckDB + Parquet): {PARQUET_DIR}")
     print("=======================================================")
     server = ThreadingHTTPServer(('127.0.0.1', PORT), ConsincoSimulatorHandler)
     try:

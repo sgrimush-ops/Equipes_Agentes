@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
 - **Total de Tarefas Executadas pelo Ollama**: `249`
-- **Total de Lições Ensinadas pela IA Online**: `41`
-- **Última Atualização**: `17/12/2026 15:50:48`
+- **Total de Lições Ensinadas pela IA Online**: `43`
+- **Última Atualização**: `18/12/2026 17:37:04`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -257,3 +257,15 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **No Consinco Consulta Criacao sempre envelopar CTEs com SELECT * FROM ( WITH ... ), usar apenas colunas reais do dicionario (MAX_PARAMETROHIST.VALOR, USUARIOMAQUINA; MAX_EMPRESA.NOMEREDUZIDO) e nunca terminar com ponto e virgula**
 - ❌ **Como NÃO fazer**: `WITH CTE AS (...) SELECT ... FROM CTE_USUARIOS_ADMIN U LEFT JOIN MAX_EMPRESA E ... ORDER BY H.DTAHORALTERACAO;`
 - ✅ **Como FAZER**: `SELECT * FROM ( WITH CTE AS (...) SELECT ... FROM CTE_ALTERACOES_PARAM H LEFT JOIN MAX_EMPRESA E ... ORDER BY H.DTAHORALTERACAO DESC )`
+
+### 📌 Lição #42 — Categoria: `SQL` (2026-12-18 17:37:03)
+- **Erro Identificado na Revisão**: Uso de vírgula sobrando após a última coluna do SELECT antes do FROM (aceito no DuckDB, mas fatal no Oracle/Consinco).
+- **Regra Definitiva Aprendida**: **Nunca deixar vírgula após a última coluna antes da cláusula FROM; no Oracle gera ORA-00936: missing expression.**
+- ❌ **Como NÃO fazer**: `SELECT p.seqproduto, p.desccompleta, FROM map_produto p`
+- ✅ **Como FAZER**: `SELECT p.seqproduto, p.desccompleta FROM map_produto p`
+
+### 📌 Lição #43 — Categoria: `SQL` (2026-12-18 17:37:04)
+- **Erro Identificado na Revisão**: Falha ao formatar datas Consinco no padrão YYYY-MM-DD-HH.MI.SS com TO_CHAR/TO_DATE no simulador DuckDB.
+- **Regra Definitiva Aprendida**: **No simulador Zona SQL (DuckDB + Parquet), usar _PARSE_ORACLE_DT e suportar máscaras DD-MM-YY, DD/MM/YYYY, HH24:MI:SS em TO_CHAR.**
+- ❌ **Como NÃO fazer**: `TRY_CAST(v AS DATE) direto sobre 2026-02-02-09.33.54.000000`
+- ✅ **Como FAZER**: `TO_CHAR(mc.DTAHORALTERACAO, 'DD-MM-YY') usando _PARSE_ORACLE_DT`

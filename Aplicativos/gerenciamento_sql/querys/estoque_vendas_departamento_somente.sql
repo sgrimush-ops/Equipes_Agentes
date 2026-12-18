@@ -185,7 +185,15 @@ FROM (
                 CASE
                     WHEN V.DTAENTRADASAIDA BETWEEN :DT1 AND :DT2
                     THEN NVL(V.VLRTOTALVDA, 0) - NVL(V.VLRTOTALDEVOL, 0)
-                         - NVL(V.VLRIMPOSTOVDA, 0) + NVL(V.VLRIMPOSTODEVOL, 0)
+                         - (
+                             NVL(V.VLRICMSVDA, 0) + NVL(V.VLRPISVDA, 0)
+                             + NVL(V.VLRCOFINSVDA, 0) + NVL(V.VLRIPIVDA, 0)
+                             + NVL(V.VLRISSVDA, 0)
+                         )
+                         + (
+                             NVL(V.VLRICMSDEVOL, 0) + NVL(V.VLRPISDEVOL, 0)
+                             + NVL(V.VLRCOFINSDEVOL, 0)
+                         )
                     ELSE 0
                 END
             ) AS VENDIDO_LIQUIDO_PERIODO,
@@ -200,7 +208,15 @@ FROM (
                 CASE
                     WHEN V.DTAENTRADASAIDA BETWEEN :DT3 AND :DT4
                     THEN NVL(V.VLRTOTALVDA, 0) - NVL(V.VLRTOTALDEVOL, 0)
-                         - NVL(V.VLRIMPOSTOVDA, 0) + NVL(V.VLRIMPOSTODEVOL, 0)
+                         - (
+                             NVL(V.VLRICMSVDA, 0) + NVL(V.VLRPISVDA, 0)
+                             + NVL(V.VLRCOFINSVDA, 0) + NVL(V.VLRIPIVDA, 0)
+                             + NVL(V.VLRISSVDA, 0)
+                         )
+                         + (
+                             NVL(V.VLRICMSDEVOL, 0) + NVL(V.VLRPISDEVOL, 0)
+                             + NVL(V.VLRCOFINSDEVOL, 0)
+                         )
                     ELSE 0
                 END
             ) AS VENDIDO_LIQUIDO_COMPARATIVO

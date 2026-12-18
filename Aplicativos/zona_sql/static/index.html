@@ -831,14 +831,22 @@ Exemplo:
                     <h3>Mentor IA Consinco</h3>
                     <div class="ai-drawer-subtitle">
                         <span class="ai-status-dot online"></span>
-                        <span id="ai-latency-badge" class="badge-latency">⚡ Gemini Flash</span>
+                        <span id="ai-latency-badge" class="badge-latency badge-isma">🧠 ISMA IA</span>
                     </div>
                 </div>
             </div>
             <div class="ai-drawer-controls">
                 <select id="ai-model-select" class="ai-model-dropdown" title="Modelo de IA ativo">
-                    <optgroup label="⚡ Google Gemini (Nuvem Ultrarrápida < 1s)">
-                        <option value="gemini-3.5-flash-lite" selected>⚡ Gemini 3.5 Flash Lite (Recomendado ⚡)</option>
+                    <optgroup label="🧠 ISMA IA (Servidor GPU Principal)">
+                        <option value="gpt-6.2-sol" selected>🧠 GPT-6.2 Sol (ISMA)</option>
+                        <option value="gemini-argon">🧠 Gemini 4 Argon (ISMA)</option>
+                        <option value="gemini-3.8-flash">🧠 Gemini 3.8 Flash (ISMA)</option>
+                        <option value="gpt-6-luna">🧠 GPT-6 Luna (ISMA)</option>
+                        <option value="claude-sonnet-5-5">🧠 Claude Sonnet 5.5 (ISMA)</option>
+                        <option value="claude-haiku-5-5">🧠 Claude Haiku 5.5 (ISMA)</option>
+                    </optgroup>
+                    <optgroup label="⚡ Google Gemini (Nuvem)">
+                        <option value="gemini-3.5-flash-lite">⚡ Gemini 3.5 Flash Lite</option>
                         <option value="gemini-3.5-flash">⚡ Gemini 3.5 Flash</option>
                         <option value="gemini-3.7-flash">⚡ Gemini 3.7 Flash</option>
                         <option value="gemini-flash-latest">⚡ Gemini Flash Latest</option>
@@ -848,7 +856,7 @@ Exemplo:
                         <option value="gemma4:latest">🖥️ gemma4:latest</option>
                     </optgroup>
                 </select>
-                <button id="btn-open-gemini-config" class="btn-icon-only" title="Configurar Chave Gemini API (Google AI Studio)">🔑</button>
+                <button id="btn-open-gemini-config" class="btn-icon-only" title="Configurar IA (ISMA / Gemini)">⚙️</button>
                 <button id="btn-ai-chat-clear" class="btn-icon-only" title="Limpar conversa">🗑️</button>
                 <button id="btn-close-ai-drawer" class="btn-icon-only" title="Fechar Drawer (F2 ou Esc)">✕</button>
             </div>
@@ -877,7 +885,7 @@ Exemplo:
                     <div class="ai-welcome-card">
                         <div class="ai-welcome-icon">🤖</div>
                         <h4>Olá! Eu sou o seu Mentor IA de SQL Consinco.</h4>
-                        <p id="ai-welcome-text">Estou conectado ao <strong>Google Gemini Flash</strong> de alta velocidade e conheço toda a arquitetura de tabelas e regras de performance do Totvs Consinco.</p>
+                        <p id="ai-welcome-text">Estou conectado ao <strong>ISMA IA</strong> e conheço toda a arquitetura de tabelas e regras de performance do Totvs Consinco.</p>
                         <p>Pergunte-me qualquer dúvida, peça para criar consultas ou corrigir erros!</p>
                     </div>
                 </div>
@@ -930,16 +938,16 @@ Exemplo:
     </div>
 
     <!-- ============================================================ -->
-    <!-- MODAL: CONFIGURAÇÃO DE CHAVE GOOGLE GEMINI FLASH -->
+    <!-- MODAL: CONFIGURAÇÃO DE IA (ISMA / GOOGLE GEMINI)             -->
     <!-- ============================================================ -->
     <div id="gemini-config-modal" class="modal-backdrop">
         <div class="modal-window gemini-modal-card">
             <div class="modal-header">
                 <div class="modal-title-box" style="display:flex; align-items:center; gap:8px;">
-                    <span class="modal-icon" style="font-size:1.4rem;">⚡</span>
+                    <span class="modal-icon" style="font-size:1.4rem;">🧠</span>
                     <div>
-                        <h3 style="margin:0; font-size:1.05rem;">Configurar Google Gemini Flash</h3>
-                        <p class="modal-sub" style="margin:0; font-size:0.75rem; color:var(--text-muted);">Inferência ultrarrápida (sub-segundo) na nuvem Google</p>
+                        <h3 style="margin:0; font-size:1.05rem;">Configurar Motor de IA (ISMA / Gemini)</h3>
+                        <p class="modal-sub" style="margin:0; font-size:0.75rem; color:var(--text-muted);">Parametrize o servidor ISMA (principal) ou Google Gemini API</p>
                     </div>
                 </div>
                 <div class="modal-header-actions">
@@ -947,32 +955,72 @@ Exemplo:
                 </div>
             </div>
             <div class="modal-body">
-                <div class="gemini-banner-tip">
-                    <span>🚀 <strong>Velocidade Instantânea:</strong> Ao conectar sua chave do Gemini Flash, as respostas do Mentor, geração de SQL e correção de erros responderão em menos de 1 segundo!</span>
-                </div>
-                <div class="form-group" style="margin-top:1rem;">
-                    <label for="input-gemini-key" style="font-size:0.82rem; font-weight:600; color:var(--text-main); display:block; margin-bottom:6px;">
-                        Chave de API Gemini (Google AI Studio):
-                    </label>
-                    <div class="input-with-action">
-                        <input type="password" id="input-gemini-key" class="form-input" placeholder="Cole sua chave aqui (Ex: AQ.Ab8...)" style="flex:1;">
-                        <button type="button" id="btn-toggle-key-visibility" class="btn-icon-mini" title="Mostrar/Ocultar chave" style="padding:6px 10px;">👁️</button>
-                    </div>
-                    <small class="form-hint" style="display:block; margin-top:6px; color:var(--text-dim); font-size:0.75rem;">
-                        Não tem uma chave? <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style="color:#60a5fa; text-decoration:underline;">Criar Chave Gratuita no Google AI Studio ↗</a>
-                    </small>
+                <div class="ai-provider-tabs">
+                    <button type="button" class="ai-provider-tab active" data-provider-tab="isma">🧠 Servidor ISMA (Principal)</button>
+                    <button type="button" class="ai-provider-tab" data-provider-tab="gemini">⚡ Google Gemini API</button>
                 </div>
 
-                <div class="form-group" style="margin-top:1rem;">
-                    <label for="select-gemini-modal-model" style="font-size:0.82rem; font-weight:600; color:var(--text-main); display:block; margin-bottom:6px;">
-                        Modelo Padrão:
-                    </label>
-                    <select id="select-gemini-modal-model" class="form-input" style="width:100%;">
-                        <option value="gemini-3.5-flash-lite" selected>⚡ gemini-3.5-flash-lite (Ultrarrápido & Recomendado)</option>
-                        <option value="gemini-3.5-flash">⚡ gemini-3.5-flash (Flash Estável)</option>
-                        <option value="gemini-3.7-flash">⚡ gemini-3.7-flash (Flash Avançado)</option>
-                        <option value="gemini-flash-latest">⚡ gemini-flash-latest (Última Versão)</option>
-                    </select>
+                <!-- Painel ISMA -->
+                <div id="config-panel-isma">
+                    <div class="gemini-banner-tip">
+                        <span>🧠 <strong>Motor ISMA:</strong> Conecta diretamente ao portal ISMA usando os modelos corporativos (GPT-6.2 Sol, Gemini 4 Argon, Claude Sonnet 5.5, etc.).</span>
+                    </div>
+                    <div class="form-group" style="margin-top:0.85rem;">
+                        <label for="input-isma-url" style="font-size:0.82rem; font-weight:600; color:var(--text-main); display:block; margin-bottom:4px;">URL do Servidor ISMA:</label>
+                        <input type="text" id="input-isma-url" class="form-input" placeholder="https://isma.baklizi.com.br:8443" style="width:100%;">
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:0.75rem;">
+                        <div class="form-group">
+                            <label for="input-isma-user" style="font-size:0.82rem; font-weight:600; color:var(--text-main); display:block; margin-bottom:4px;">Usuário:</label>
+                            <input type="text" id="input-isma-user" class="form-input" placeholder="query.god" style="width:100%;">
+                        </div>
+                        <div class="form-group">
+                            <label for="input-isma-password" style="font-size:0.82rem; font-weight:600; color:var(--text-main); display:block; margin-bottom:4px;">Senha:</label>
+                            <input type="password" id="input-isma-password" class="form-input" placeholder="Deixe vazio para manter atual" style="width:100%;">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top:0.75rem;">
+                        <label for="select-isma-modal-model" style="font-size:0.82rem; font-weight:600; color:var(--text-main); display:block; margin-bottom:4px;">Modelo Padrão ISMA:</label>
+                        <select id="select-isma-modal-model" class="form-input" style="width:100%;">
+                            <option value="gpt-6.2-sol" selected>🧠 GPT-6.2 Sol (Padrão)</option>
+                            <option value="gemini-argon">🧠 Gemini 4 Argon</option>
+                            <option value="gemini-3.8-flash">🧠 Gemini 3.8 Flash</option>
+                            <option value="gpt-6-luna">🧠 GPT-6 Luna</option>
+                            <option value="claude-sonnet-5-5">🧠 Claude Sonnet 5.5</option>
+                            <option value="claude-haiku-5-5">🧠 Claude Haiku 5.5</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Painel Gemini -->
+                <div id="config-panel-gemini" style="display:none;">
+                    <div class="gemini-banner-tip">
+                        <span>🚀 <strong>Google Gemini API:</strong> Alternativa direta via chave do Google AI Studio.</span>
+                    </div>
+                    <div class="form-group" style="margin-top:1rem;">
+                        <label for="input-gemini-key" style="font-size:0.82rem; font-weight:600; color:var(--text-main); display:block; margin-bottom:6px;">
+                            Chave de API Gemini (Google AI Studio):
+                        </label>
+                        <div class="input-with-action">
+                            <input type="password" id="input-gemini-key" class="form-input" placeholder="Cole sua chave aqui (Ex: AQ.Ab8...)" style="flex:1;">
+                            <button type="button" id="btn-toggle-key-visibility" class="btn-icon-mini" title="Mostrar/Ocultar chave" style="padding:6px 10px;">👁️</button>
+                        </div>
+                        <small class="form-hint" style="display:block; margin-top:6px; color:var(--text-dim); font-size:0.75rem;">
+                            Não tem uma chave? <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style="color:#60a5fa; text-decoration:underline;">Criar Chave Gratuita no Google AI Studio ↗</a>
+                        </small>
+                    </div>
+
+                    <div class="form-group" style="margin-top:1rem;">
+                        <label for="select-gemini-modal-model" style="font-size:0.82rem; font-weight:600; color:var(--text-main); display:block; margin-bottom:6px;">
+                            Modelo Padrão:
+                        </label>
+                        <select id="select-gemini-modal-model" class="form-input" style="width:100%;">
+                            <option value="gemini-3.5-flash-lite" selected>⚡ gemini-3.5-flash-lite (Ultrarrápido & Recomendado)</option>
+                            <option value="gemini-3.5-flash">⚡ gemini-3.5-flash (Flash Estável)</option>
+                            <option value="gemini-3.7-flash">⚡ gemini-3.7-flash (Flash Avançado)</option>
+                            <option value="gemini-flash-latest">⚡ gemini-flash-latest (Última Versão)</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div id="gemini-test-result" class="gemini-test-result" style="display:none; margin-top:1rem;"></div>
@@ -986,7 +1034,7 @@ Exemplo:
                         Fechar
                     </button>
                     <button id="btn-save-gemini-key" class="btn btn-primary btn-glow" type="button">
-                        💾 Salvar e Ativar Flash
+                        💾 Salvar e Ativar
                     </button>
                 </div>
             </div>

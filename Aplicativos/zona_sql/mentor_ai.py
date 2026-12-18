@@ -7,14 +7,64 @@ e regras de performance do Totvs Consinco / Oracle.
 
 import os
 import json
+import ssl
+import uuid
+import http.cookiejar
 import urllib.request
 import urllib.error
 import time
 import re
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(os.path.dirname(BASE_DIR))
 CONFIG_FILE = os.path.join(BASE_DIR, "gemini_config.json")
+
+
+def _load_env_file(path):
+    """Carrega variáveis de um arquivo .env simples sem sobrescrever o ambiente atual."""
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip('"').strip("'")
+                if k and k not in os.environ:
+                    os.environ[k] = v
+    except Exception:
+        pass
+
+
+_load_env_file(os.path.join(BASE_DIR, ".env"))
+_load_env_file(os.path.join(REPO_ROOT, "orquestracao", ".env"))
+_load_env_file(os.path.join(REPO_ROOT, ".env"))
+
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
+
+ISMA_DEFAULT_MODELS = [
+    "gpt-6.2-sol",
+    "gemini-argon",
+    "gemini-3.8-flash",
+    "gpt-6-luna",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+]
+ISMA_MODEL_LABELS = {
+    "gpt-6.2-sol": "GPT-6.2 Sol",
+    "gemini-argon": "Gemini 4 Argon",
+    "gemini-3.8-flash": "Gemini 3.8 Flash",
+    "gpt-6-luna": "GPT-6 Luna",
+    "claude-sonnet-5-5": "Claude Sonnet 5.5",
+    "claude-haiku-5-5": "Claude Haiku 5.5",
+}
+DEFAULT_ISMA_MODEL = os.environ.get("ISMA_MODEL", "gpt-6.2-sol").strip() or "gpt-6.2-sol"
+DEFAULT_ISMA_FALLBACKS = [
+    m.strip() for m in os.environ.get("ISMA_FALLBACK_MODELS", "gemini-argon,gemini-3.8-flash").split(",") if m.strip()
+]
 
 GEMINI_MODELS = [
     "gemini-3.5-flash-lite",
@@ -98,9 +148,17 @@ class UnifiedMentorService:
     def __init__(self, ollama_base_url=OLLAMA_BASE_URL):
         self.ollama_base_url = ollama_base_url.rstrip("/")
         self.config = self._load_config()
-        
-        # Define modelo padrão: Sempre Gemini 2.5 Flash
-        self.current_model = self.config.get("preferred_model", DEFAULT_GEMINI_MODEL)
+        self.isma_models = list(ISMA_DEFAULT_MODELS)
+        self.isma_model_labels = dict(ISMA_MODEL_LABELS)
+        self._isma_opener = None
+        self._isma_csrf = ""
+        self._isma_auth_ts = 0.0
+        self._isma_status_cache = None
+        self._isma_status_ts = 0.0
+
+        # Define modelo padrão: Prioridade para ISMA quando configurado
+        default_model = DEFAULT_ISMA_MODEL if self.is_isma_configured() else DEFAULT_GEMINI_MODEL
+        self.current_model = self.config.get("preferred_model") or default_model
 
     def _load_config(self):
         """Carrega as configurações locais persistidas."""
@@ -120,6 +178,42 @@ class UnifiedMentorService:
         except Exception as e:
             print(f"[MentorAI] Erro ao salvar config: {e}")
 
+    def get_isma_config(self):
+        """Retorna (url, user, password, verify_ssl) do ISMA a partir do config ou ambiente."""
+        url = (self.config.get("isma_url") or os.environ.get("ISMA_URL", "")).strip().rstrip("/")
+        user = (self.config.get("isma_user") or os.environ.get("ISMA_USER", "")).strip()
+        password = (self.config.get("isma_password") or os.environ.get("ISMA_PASSWORD", "")).strip()
+        if "isma_verify_ssl" in self.config:
+            verify_ssl = bool(self.config.get("isma_verify_ssl"))
+        else:
+            verify_ssl = os.environ.get("ISMA_VERIFY_SSL", "false").strip().lower() in ("1", "true", "yes", "sim")
+        return url, user, password, verify_ssl
+
+    def is_isma_configured(self):
+        """Retorna True se URL, usuário e senha do ISMA estiverem disponíveis."""
+        url, user, password, _ = self.get_isma_config()
+        return bool(url and user and password)
+
+    def set_isma_config(self, url=None, user=None, password=None, verify_ssl=None, model=None):
+        """Atualiza e persiste as configurações do servidor ISMA."""
+        if url is not None and url.strip():
+            self.config["isma_url"] = url.strip().rstrip("/")
+        if user is not None and user.strip():
+            self.config["isma_user"] = user.strip()
+        if password is not None and password.strip():
+            self.config["isma_password"] = password.strip()
+        if verify_ssl is not None:
+            self.config["isma_verify_ssl"] = bool(verify_ssl)
+        if model is not None and model.strip():
+            self.config["preferred_model"] = model.strip()
+            self.current_model = model.strip()
+        self._isma_opener = None
+        self._isma_csrf = ""
+        self._isma_auth_ts = 0.0
+        self._isma_status_cache = None
+        self._save_config()
+        return True, "Configurações do servidor ISMA salvas com sucesso!"
+
     def get_gemini_key(self):
         """Retorna a chave da API do Gemini obtida do ambiente ou do arquivo de configuração."""
         return (
@@ -131,16 +225,179 @@ class UnifiedMentorService:
     def set_gemini_key(self, api_key):
         """Atualiza e salva a chave da API do Gemini."""
         self.config["gemini_api_key"] = api_key.strip()
-        if api_key.strip():
+        if api_key.strip() and not self.is_isma_model():
             self.config["preferred_model"] = DEFAULT_GEMINI_MODEL
             self.current_model = DEFAULT_GEMINI_MODEL
         self._save_config()
         return True, "Chave Gemini API salva com sucesso!"
 
+    def is_isma_model(self, model_name=None):
+        """Verifica se o modelo pertence ao servidor ISMA."""
+        m = (model_name or self.current_model or "").strip()
+        if m.startswith("isma:"):
+            return True
+        return m in self.isma_models or m in ISMA_DEFAULT_MODELS
+
     def is_gemini_model(self, model_name=None):
-        """Verifica se o modelo informado (ou atual) é da família Google Gemini."""
-        m = (model_name or self.current_model).lower()
-        return "gemini" in m
+        """Verifica se o modelo informado (ou atual) é da família Google Gemini API direta."""
+        m = (model_name or self.current_model or "").strip().lower()
+        return m in GEMINI_MODELS
+
+    def get_provider(self, model_name=None):
+        """Retorna o provedor ativo ('isma', 'gemini' ou 'ollama')."""
+        if self.is_isma_model(model_name):
+            return "isma"
+        if self.is_gemini_model(model_name):
+            return "gemini"
+        return "ollama"
+
+    def _create_isma_opener(self, verify_ssl=False):
+        cj = http.cookiejar.CookieJar()
+        ctx = ssl.create_default_context()
+        if not verify_ssl:
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+        return urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(cj),
+            urllib.request.HTTPSHandler(context=ctx)
+        )
+
+    def _authenticate_isma(self, timeout=15, url=None, user=None, password=None, verify_ssl=None):
+        """Autentica no portal ISMA, obtém CSRF e atualiza lista de modelos disponíveis."""
+        cfg_url, cfg_user, cfg_pass, cfg_ssl = self.get_isma_config()
+        base = (url or cfg_url).strip().rstrip("/")
+        usr = (user or cfg_user).strip()
+        pwd = (password or cfg_pass).strip()
+        v_ssl = cfg_ssl if verify_ssl is None else bool(verify_ssl)
+
+        if not (base and usr and pwd):
+            raise RuntimeError("ISMA não configurado (defina URL, usuário e senha).")
+
+        opener = self._create_isma_opener(verify_ssl=v_ssl)
+        req_login = urllib.request.Request(
+            f"{base}/portal/login",
+            data=json.dumps({"username": usr, "password": pwd}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "ZonaSQL-Mentor/3.0"},
+            method="POST"
+        )
+        with opener.open(req_login, timeout=timeout) as resp:
+            login_resp = json.loads(resp.read().decode("utf-8"))
+            if not login_resp.get("ok"):
+                raise RuntimeError(f"Login ISMA recusado: {login_resp}")
+
+        req_me = urllib.request.Request(
+            f"{base}/portal/me",
+            headers={"User-Agent": "ZonaSQL-Mentor/3.0"},
+            method="GET"
+        )
+        with opener.open(req_me, timeout=timeout) as resp:
+            me = json.loads(resp.read().decode("utf-8"))
+
+        csrf = me.get("csrf", "")
+        if not csrf:
+            raise RuntimeError("Token CSRF não retornado por /portal/me no ISMA.")
+
+        if isinstance(me.get("model_choices"), list) and me["model_choices"]:
+            self.isma_models = [m for m in me["model_choices"] if m]
+        if isinstance(me.get("model_labels"), dict) and me["model_labels"]:
+            self.isma_model_labels.update(me["model_labels"])
+
+        return opener, csrf, me
+
+    def _ensure_isma_session(self, force_refresh=False, timeout=15):
+        """Reutiliza sessão ISMA em memória ou autentica novamente se necessário."""
+        now = time.time()
+        if not force_refresh and self._isma_opener and self._isma_csrf and (now - self._isma_auth_ts) < 900:
+            return self._isma_opener, self._isma_csrf
+        opener, csrf, _ = self._authenticate_isma(timeout=timeout)
+        self._isma_opener = opener
+        self._isma_csrf = csrf
+        self._isma_auth_ts = now
+        return opener, csrf
+
+    def check_isma_status(self, force=False):
+        """Verifica se o servidor ISMA está online e mede a latência."""
+        if not self.is_isma_configured():
+            return {
+                "online": False,
+                "configured": False,
+                "models": self.isma_models,
+                "model_labels": self.isma_model_labels,
+                "latency_ms": 0,
+                "error": "ISMA não configurado."
+            }
+
+        now = time.time()
+        if not force and self._isma_status_cache and (now - self._isma_status_ts) < 20:
+            return self._isma_status_cache
+
+        start = time.time()
+        cfg_url, _, _, _ = self.get_isma_config()
+        try:
+            opener, _ = self._ensure_isma_session(timeout=8)
+            req_me = urllib.request.Request(
+                f"{cfg_url}/portal/me",
+                headers={"User-Agent": "ZonaSQL-Mentor/3.0"},
+                method="GET"
+            )
+            with opener.open(req_me, timeout=8) as resp:
+                me = json.loads(resp.read().decode("utf-8"))
+                if isinstance(me.get("model_choices"), list) and me["model_choices"]:
+                    self.isma_models = [m for m in me["model_choices"] if m]
+                if isinstance(me.get("model_labels"), dict) and me["model_labels"]:
+                    self.isma_model_labels.update(me["model_labels"])
+            latency_ms = round((time.time() - start) * 1000, 1)
+            res = {
+                "online": True,
+                "configured": True,
+                "models": self.isma_models,
+                "model_labels": self.isma_model_labels,
+                "latency_ms": latency_ms,
+                "url": cfg_url
+            }
+        except Exception as e:
+            self._isma_opener = None
+            self._isma_csrf = ""
+            res = {
+                "online": False,
+                "configured": True,
+                "models": self.isma_models,
+                "model_labels": self.isma_model_labels,
+                "latency_ms": 0,
+                "url": cfg_url,
+                "error": str(e)
+            }
+
+        self._isma_status_cache = res
+        self._isma_status_ts = now
+        return res
+
+    def test_isma_connection(self, url=None, user=None, password=None, verify_ssl=None, model=None):
+        """Testa autenticação e disponibilidade de modelos no servidor ISMA."""
+        start = time.time()
+        try:
+            _, _, me = self._authenticate_isma(
+                timeout=12,
+                url=url,
+                user=user,
+                password=password,
+                verify_ssl=verify_ssl
+            )
+            elapsed_ms = round((time.time() - start) * 1000, 1)
+            self.config["last_isma_latency_ms"] = elapsed_ms
+            self._save_config()
+            target_model = model or me.get("initial_model") or DEFAULT_ISMA_MODEL
+            return {
+                "success": True,
+                "latency_ms": elapsed_ms,
+                "model": target_model,
+                "models": self.isma_models,
+                "model_labels": self.isma_model_labels,
+                "user": me.get("name") or me.get("username", ""),
+                "message": f"Conexão com ISMA ({me.get('username', '')}) realizada em {elapsed_ms}ms!"
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
 
     def check_ollama_status(self):
         """Verifica se o servidor Ollama está online e quais modelos estão disponíveis."""
@@ -166,16 +423,30 @@ class UnifiedMentorService:
             }
 
     def check_status(self):
-        """Verifica o status consolidado de ambos os provedores (Gemini Flash e Ollama)."""
+        """Verifica o status consolidado dos provedores (ISMA, Gemini Flash e Ollama)."""
+        isma_status = self.check_isma_status()
         ollama_status = self.check_ollama_status()
         gemini_key = self.get_gemini_key()
         has_gemini = bool(gemini_key)
 
-        is_gemini = self.is_gemini_model()
-        is_online = (is_gemini and has_gemini) or ollama_status["online"]
+        provider = self.get_provider()
+        is_online = (
+            (provider == "isma" and isma_status["online"])
+            or (provider == "gemini" and has_gemini)
+            or (provider == "ollama" and ollama_status["online"])
+        )
 
         # Lista unificada de modelos disponíveis
         available_models = []
+        for im in isma_status.get("models", self.isma_models):
+            lbl = self.isma_model_labels.get(im, im)
+            available_models.append({
+                "id": im,
+                "name": f"🧠 {lbl} (ISMA)",
+                "label": lbl,
+                "provider": "isma"
+            })
+
         if has_gemini:
             for gm in GEMINI_MODELS:
                 available_models.append({
@@ -200,7 +471,9 @@ class UnifiedMentorService:
             })
 
         latency_ms = 0
-        if is_gemini and has_gemini:
+        if provider == "isma" and isma_status["online"]:
+            latency_ms = isma_status["latency_ms"]
+        elif provider == "gemini" and has_gemini:
             latency_ms = self.config.get("last_gemini_latency_ms", 180)
         elif ollama_status["online"]:
             latency_ms = ollama_status["latency_ms"]
@@ -209,10 +482,20 @@ class UnifiedMentorService:
         if gemini_key:
             masked_key = gemini_key[:6] + "..." + gemini_key[-4:] if len(gemini_key) > 10 else "***"
 
+        isma_url, isma_user, _, isma_verify_ssl = self.get_isma_config()
+
         return {
             "online": is_online,
-            "provider": "gemini" if is_gemini else "ollama",
+            "provider": provider,
             "current_model": self.current_model,
+            "current_model_label": self.isma_model_labels.get(self.current_model, self.current_model),
+            "isma_online": isma_status["online"],
+            "isma_configured": isma_status["configured"],
+            "isma_url": isma_url,
+            "isma_user": isma_user,
+            "isma_verify_ssl": isma_verify_ssl,
+            "isma_models": isma_status.get("models", self.isma_models),
+            "isma_model_labels": self.isma_model_labels,
             "has_gemini_key": has_gemini,
             "masked_gemini_key": masked_key,
             "gemini_models": GEMINI_MODELS,
@@ -220,20 +503,27 @@ class UnifiedMentorService:
             "ollama_models": ollama_status.get("models", []),
             "all_models": available_models,
             "latency_ms": latency_ms,
-            "endpoint": "Google Gemini API" if is_gemini else self.ollama_base_url
+            "endpoint": isma_url if provider == "isma" else ("Google Gemini API" if provider == "gemini" else self.ollama_base_url)
         }
 
     def set_model(self, model_name):
-        """Define o modelo ativo do Mentor (Gemini ou Ollama)."""
+        """Define o modelo ativo do Mentor (ISMA, Gemini ou Ollama)."""
         self.current_model = model_name
         self.config["preferred_model"] = model_name
         self._save_config()
 
-        if self.is_gemini_model(model_name):
+        provider = self.get_provider(model_name)
+        if provider == "isma":
+            if not self.is_isma_configured():
+                return False, f"Modelo {model_name} selecionado, mas o servidor ISMA ainda não foi configurado."
+            lbl = self.isma_model_labels.get(model_name, model_name)
+            return True, f"Mentor conectado ao {lbl} (ISMA IA)"
+
+        if provider == "gemini":
             if not self.get_gemini_key():
                 return False, f"Modelo {model_name} selecionado, mas a Chave de API do Gemini ainda não foi informada."
             return True, f"Mentor conectado ao {model_name} (Google Gemini Flash - Nuvem de Alta Velocidade)"
-        
+
         return True, f"Mentor configurado para o modelo local {model_name} (Ollama)"
 
     # -------------------------------------------------------------
@@ -359,23 +649,104 @@ class UnifiedMentorService:
             return data.get("response", "").strip()
 
     # -------------------------------------------------------------
-    # Roteador de Inferência (Gemini vs Ollama)
+    # Invocação do Servidor ISMA
+    # -------------------------------------------------------------
+    def _call_isma(self, prompt, system_prompt=None, temperature=0.2, timeout=120, model=None, history=None):
+        """Executa chamada ao portal ISMA (/portal/chat) com reutilização de sessão e fallback de modelos."""
+        if not self.is_isma_configured():
+            raise ValueError("Servidor ISMA não configurado. Defina URL, usuário e senha.")
+
+        cfg_url, _, _, _ = self.get_isma_config()
+        chosen = (model or self.current_model or DEFAULT_ISMA_MODEL).strip()
+        if chosen.startswith("isma:"):
+            chosen = chosen.split(":", 1)[1]
+
+        models_to_try = [chosen]
+        for fb in DEFAULT_ISMA_FALLBACKS:
+            if fb and fb not in models_to_try and fb in self.isma_models:
+                models_to_try.append(fb)
+
+        sys_text = system_prompt or SYSTEM_PROMPT_CONSINCO
+        history_block = ""
+        if history and isinstance(history, list):
+            hist_lines = []
+            for h in history[-6:]:
+                role_lbl = "Usuário" if h.get("role") == "user" else "Mentor IA"
+                txt = (h.get("content") or "").strip()
+                if txt:
+                    hist_lines.append(f"{role_lbl}: {txt}")
+            if hist_lines:
+                history_block = "\n\n[HISTÓRICO RECENTE]\n" + "\n".join(hist_lines)
+
+        full_content = f"[INSTRUÇÕES DE SISTEMA E REGRAS OBRIGATÓRIAS]\n{sys_text}{history_block}\n\n[TAREFA]\n{prompt}"
+
+        opener, csrf = self._ensure_isma_session(timeout=min(timeout, 20))
+        last_error = None
+
+        for candidate in models_to_try:
+            payload = {
+                "conversation_id": str(uuid.uuid4()),
+                "messages": [{"role": "user", "content": full_content}],
+                "model_choice": candidate,
+                "review": False
+            }
+
+            for attempt in range(2):
+                req_chat = urllib.request.Request(
+                    f"{cfg_url}/portal/chat",
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-ISMA-CSRF": csrf,
+                        "User-Agent": "ZonaSQL-Mentor/3.0"
+                    },
+                    method="POST"
+                )
+                try:
+                    with opener.open(req_chat, timeout=timeout) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                        answer = (data.get("answer") or "").strip()
+                        if data.get("model_used"):
+                            self.config["last_isma_model_used"] = data.get("model_used")
+                        return answer
+                except urllib.error.HTTPError as he:
+                    detail = he.read().decode("utf-8", errors="replace")
+                    if he.code in (401, 403) and attempt == 0:
+                        opener, csrf = self._ensure_isma_session(force_refresh=True, timeout=15)
+                        continue
+                    last_error = RuntimeError(f"Erro HTTP {he.code} no ISMA ({candidate}): {detail[:200]}")
+                    break
+                except Exception as e:
+                    last_error = e
+                    break
+
+        raise RuntimeError(f"Erro de comunicação com ISMA: {last_error}")
+
+    # -------------------------------------------------------------
+    # Roteador de Inferência (ISMA vs Gemini vs Ollama)
     # -------------------------------------------------------------
     def _generate(self, prompt, system_prompt=None, temperature=0.2, history=None):
-        """Roteia a geração para o Gemini Flash ou Ollama de acordo com o modelo selecionado."""
-        if self.is_gemini_model():
+        """Roteia a geração para ISMA, Gemini Flash ou Ollama de acordo com o modelo selecionado."""
+        provider = self.get_provider()
+        if provider == "isma":
+            return self._call_isma(
+                prompt=prompt,
+                system_prompt=system_prompt,
+                temperature=temperature,
+                history=history
+            )
+        if provider == "gemini":
             return self._call_gemini(
                 prompt=prompt,
                 system_prompt=system_prompt,
                 temperature=temperature,
                 history=history
             )
-        else:
-            return self._call_ollama(
-                prompt=prompt,
-                system_prompt=system_prompt,
-                temperature=temperature
-            )
+        return self._call_ollama(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            temperature=temperature
+        )
 
     def test_gemini_connection(self, api_key=None, model=None):
         """Testa se uma chave da API do Gemini está válida e mede a latência."""
@@ -423,22 +794,37 @@ class UnifiedMentorService:
     # -------------------------------------------------------------
     # Métodos de Negócio do Mentor Consinco
     # -------------------------------------------------------------
-    def chat(self, user_message, current_sql="", history=None):
-        """Conversação interativa com o Mentor IA."""
-        if self.is_gemini_model() and not self.get_gemini_key():
+    def _validate_active_provider(self):
+        """Valida se o provedor do modelo atual possui credenciais configuradas."""
+        provider = self.get_provider()
+        if provider == "isma" and not self.is_isma_configured():
+            return {
+                "success": False,
+                "requires_isma_config": True,
+                "error": "Servidor ISMA não configurado. Configure URL, usuário e senha do ISMA nas configurações de IA."
+            }
+        if provider == "gemini" and not self.get_gemini_key():
             return {
                 "success": False,
                 "requires_key": True,
                 "error": "Chave da API Google Gemini não configurada. Por favor, insira sua chave gratuita do Google AI Studio para ativar o Gemini Flash."
             }
+        return None
 
+    def chat(self, user_message, current_sql="", history=None):
+        """Conversação interativa com o Mentor IA."""
+        err = self._validate_active_provider()
+        if err:
+            return err
+
+        provider = self.get_provider()
         start_time = time.time()
-        
+
         context_parts = []
         if current_sql and current_sql.strip():
             context_parts.append(f"--- SQL ATUAL NO EDITOR DO USUÁRIO ---\n{current_sql.strip()}\n--------------------------------------")
 
-        if not self.is_gemini_model() and history and isinstance(history, list):
+        if provider == "ollama" and history and isinstance(history, list):
             context_parts.append("--- HISTÓRICO DA CONVERSA RECENTE ---")
             for h in history[-4:]:
                 role = "Usuário" if h.get("role") == "user" else "Mentor IA"
@@ -452,9 +838,9 @@ class UnifiedMentorService:
             response_text = self._generate(
                 prompt=full_prompt,
                 temperature=0.3,
-                history=history if self.is_gemini_model() else None
+                history=history if provider in ("gemini", "isma") else None
             )
-            
+
             # Extrair blocos de SQL sugeridos se houver
             extracted_sql = None
             sql_match = re.search(r"```sql\s*(.*?)\s*```", response_text, flags=re.DOTALL | re.IGNORECASE)
@@ -467,7 +853,7 @@ class UnifiedMentorService:
                 "response": response_text,
                 "extracted_sql": extracted_sql,
                 "model": self.current_model,
-                "provider": "gemini" if self.is_gemini_model() else "ollama",
+                "provider": provider,
                 "elapsed_seconds": elapsed
             }
         except Exception as e:
@@ -478,13 +864,11 @@ class UnifiedMentorService:
 
     def explain_and_fix_error(self, sql, error_msg, binds=None):
         """Diagnostica erros de execução Oracle/Consinco e gera a correção automática."""
-        if self.is_gemini_model() and not self.get_gemini_key():
-            return {
-                "success": False,
-                "requires_key": True,
-                "error": "Chave da API Google Gemini não configurada. Por favor, insira sua chave gratuita do Google AI Studio para ativar o Gemini Flash."
-            }
+        err = self._validate_active_provider()
+        if err:
+            return err
 
+        provider = self.get_provider()
         start_time = time.time()
         
         prompt = f"""O usuário executou a seguinte consulta SQL no simulador Oracle Consinco:
@@ -520,7 +904,7 @@ Por favor, faça:
                 "original_sql": sql,
                 "error_analyzed": error_msg,
                 "model": self.current_model,
-                "provider": "gemini" if self.is_gemini_model() else "ollama",
+                "provider": provider,
                 "elapsed_seconds": elapsed
             }
         except Exception as e:
@@ -531,13 +915,11 @@ Por favor, faça:
 
     def text_to_sql(self, natural_language_request):
         """Transforma um pedido em linguagem natural em SQL Consinco/Oracle com explicação."""
-        if self.is_gemini_model() and not self.get_gemini_key():
-            return {
-                "success": False,
-                "requires_key": True,
-                "error": "Chave da API Google Gemini não configurada. Por favor, insira sua chave gratuita do Google AI Studio para ativar o Gemini Flash."
-            }
+        err = self._validate_active_provider()
+        if err:
+            return err
 
+        provider = self.get_provider()
         start_time = time.time()
         
         prompt = f"""Converta a seguinte solicitação de negócio em uma consulta SQL Oracle otimizada para o ERP Totvs Consinco:
@@ -564,7 +946,7 @@ Requisitos Obrigatórios:
                 "explanation": response_text,
                 "request": natural_language_request,
                 "model": self.current_model,
-                "provider": "gemini" if self.is_gemini_model() else "ollama",
+                "provider": provider,
                 "elapsed_seconds": elapsed
             }
         except Exception as e:
@@ -575,13 +957,11 @@ Requisitos Obrigatórios:
 
     def find_table(self, intent_or_keyword):
         """Localiza a tabela e as colunas certas a partir de uma dúvida de negócio."""
-        if self.is_gemini_model() and not self.get_gemini_key():
-            return {
-                "success": False,
-                "requires_key": True,
-                "error": "Chave da API Google Gemini não configurada. Por favor, insira sua chave gratuita do Google AI Studio para ativar o Gemini Flash."
-            }
+        err = self._validate_active_provider()
+        if err:
+            return err
 
+        provider = self.get_provider()
         start_time = time.time()
         
         prompt = f"""O usuário quer saber onde encontrar a seguinte informação no banco de dados Totvs Consinco:
@@ -606,7 +986,7 @@ Indique com clareza:
                 "sample_sql": sample_sql,
                 "query": intent_or_keyword,
                 "model": self.current_model,
-                "provider": "gemini" if self.is_gemini_model() else "ollama",
+                "provider": provider,
                 "elapsed_seconds": elapsed
             }
         except Exception as e:

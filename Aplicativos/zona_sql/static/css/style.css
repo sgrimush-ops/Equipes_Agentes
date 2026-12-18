@@ -804,6 +804,8 @@ kbd {
     border: none;
     color: #f3f4f6;
     font-family: var(--font-mono);
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
     font-size: 0.88rem;
     line-height: 1.45rem;
     padding: 10px 12px;
@@ -3035,6 +3037,17 @@ table.data-grid tr:hover {
     color: #fca5a5;
 }
 
+code, pre, textarea, .code-preview-block {
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+}
+
+.badge-isma {
+    background: rgba(16, 185, 129, 0.22) !important;
+    border: 1px solid #10b981 !important;
+    color: #6ee7b7 !important;
+}
+
 .badge-gemini {
     background: rgba(59, 130, 246, 0.25) !important;
     border: 1px solid #3b82f6 !important;
@@ -3045,6 +3058,33 @@ table.data-grid tr:hover {
     background: rgba(168, 85, 247, 0.25) !important;
     border: 1px solid #a855f7 !important;
     color: #d8b4fe !important;
+}
+
+.ai-provider-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 8px;
+}
+
+.ai-provider-tab {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.ai-provider-tab.active {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: #10b981;
+    color: #6ee7b7;
 }
 
 

@@ -533,6 +533,24 @@ def executar_importacao(caminho, nome_identificador):
     else:
         res = importar_arquivo_generico(caminho, tbl_oficial)
 
+    if res and tbl_oficial != "DICIONARIO_TABELAS":
+        try:
+            import pandas as pd
+            parquet_dir = os.path.join(BASE_DIR, "database", "parquet")
+            os.makedirs(parquet_dir, exist_ok=True)
+            tbl_export = "colunas" if tbl_oficial == "COLUNAS" else tbl_oficial
+            conn_tmp = sqlite3.connect(DB_PATH)
+            df_tmp = pd.read_sql_query(f'SELECT * FROM "{tbl_export}"', conn_tmp)
+            conn_tmp.close()
+            for col in df_tmp.columns:
+                if df_tmp[col].dtype == object:
+                    df_tmp[col] = df_tmp[col].astype(str).where(df_tmp[col].notna(), None)
+            pq_out = os.path.join(parquet_dir, f"{tbl_export.upper()}.parquet")
+            df_tmp.to_parquet(pq_out, engine="pyarrow", compression="zstd", index=False)
+            print(f"[+] Parquet atualizado: {pq_out}")
+        except Exception as e:
+            print(f"[!] Aviso ao atualizar Parquet: {e}")
+
     print(f"Tempo total: {time.time() - t0:.2f}s")
     return res
 

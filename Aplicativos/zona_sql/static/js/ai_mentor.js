@@ -19,7 +19,7 @@ function initAiMentor() {
     const aiLatencyBadge = document.getElementById('ai-latency-badge');
     const aiWelcomeText = document.getElementById('ai-welcome-text');
 
-    // Modal de Configuração do Gemini
+    // Elementos do Modal de Configuração (ISMA / Gemini)
     const btnOpenGeminiConfig = document.getElementById('btn-open-gemini-config');
     const geminiModal = document.getElementById('gemini-config-modal');
     const btnCloseGeminiModal = document.getElementById('btn-close-gemini-modal');
@@ -27,9 +27,17 @@ function initAiMentor() {
     const inputGeminiKey = document.getElementById('input-gemini-key');
     const btnToggleKeyVis = document.getElementById('btn-toggle-key-visibility');
     const selectGeminiModalModel = document.getElementById('select-gemini-modal-model');
+    const inputIsmaUrl = document.getElementById('input-isma-url');
+    const inputIsmaUser = document.getElementById('input-isma-user');
+    const inputIsmaPassword = document.getElementById('input-isma-password');
+    const selectIsmaModalModel = document.getElementById('select-isma-modal-model');
+    const providerTabs = document.querySelectorAll('.ai-provider-tab');
+    const panelIsma = document.getElementById('config-panel-isma');
+    const panelGemini = document.getElementById('config-panel-gemini');
     const btnTestGeminiKey = document.getElementById('btn-test-gemini-key');
     const btnSaveGeminiKey = document.getElementById('btn-save-gemini-key');
     const geminiTestResult = document.getElementById('gemini-test-result');
+    let activeConfigTab = 'isma';
 
     // Abas do Drawer
     const aiNavTabs = document.querySelectorAll('.ai-nav-tab');
@@ -56,7 +64,25 @@ function initAiMentor() {
     let chatHistory = [];
     let isAiOnline = false;
     let hasGeminiKey = false;
-    let currentProvider = 'gemini';
+    let isIsmaConfigured = false;
+    let ismaModelsList = ['gpt-6.2-sol', 'gemini-argon', 'gemini-3.8-flash', 'gpt-6-luna', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
+    let ismaModelLabels = {
+        'gpt-6.2-sol': 'GPT-6.2 Sol',
+        'gemini-argon': 'Gemini 4 Argon',
+        'gemini-3.8-flash': 'Gemini 3.8 Flash',
+        'gpt-6-luna': 'GPT-6 Luna',
+        'claude-sonnet-5-5': 'Claude Sonnet 5.5',
+        'claude-haiku-5-5': 'Claude Haiku 5.5'
+    };
+    let currentProvider = 'isma';
+
+    function detectModelProvider(modelName) {
+        if (!modelName) return currentProvider || 'isma';
+        if (ismaModelsList.includes(modelName) || modelName.startsWith('isma:')) return 'isma';
+        const gemList = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.7-flash', 'gemini-flash-latest'];
+        if (gemList.includes(modelName)) return 'gemini';
+        return 'ollama';
+    }
 
     // 1. Verificar Status de IA ao Iniciar
     checkAiStatus();
@@ -66,19 +92,32 @@ function initAiMentor() {
         try {
             const resp = await fetch('/api/ai/status');
             const data = await resp.json();
-            
-            hasGeminiKey = data.has_gemini_key;
-            currentProvider = data.provider || 'gemini';
+
+            hasGeminiKey = !!data.has_gemini_key;
+            isIsmaConfigured = !!data.isma_configured;
+            if (Array.isArray(data.isma_models) && data.isma_models.length > 0) {
+                ismaModelsList = data.isma_models;
+            }
+            if (data.isma_model_labels) {
+                ismaModelLabels = { ...ismaModelLabels, ...data.isma_model_labels };
+            }
+            currentProvider = data.provider || 'isma';
 
             if (data.online) {
                 isAiOnline = true;
+                const providerTitle = currentProvider === 'isma'
+                    ? 'ISMA IA'
+                    : (currentProvider === 'gemini' ? 'Nuvem Gemini Flash' : 'Ollama Local');
+
                 if (aiStatusDot) {
                     aiStatusDot.className = 'ai-status-dot online';
-                    aiStatusDot.title = `Mentor Ativo: ${data.current_model} (${currentProvider === 'gemini' ? 'Nuvem Gemini Flash' : 'Ollama Local'})`;
+                    aiStatusDot.title = `Mentor Ativo: ${data.current_model_label || data.current_model} (${providerTitle})`;
                 }
-                
+
                 if (aiStatusText) {
-                    if (currentProvider === 'gemini') {
+                    if (currentProvider === 'isma') {
+                        aiStatusText.textContent = `ISMA · ${data.current_model_label || data.current_model}`;
+                    } else if (currentProvider === 'gemini') {
                         aiStatusText.textContent = 'Gemini Flash';
                     } else {
                         aiStatusText.textContent = data.current_model || 'Ollama';
@@ -86,7 +125,10 @@ function initAiMentor() {
                 }
 
                 if (aiLatencyBadge) {
-                    if (currentProvider === 'gemini') {
+                    if (currentProvider === 'isma') {
+                        aiLatencyBadge.className = 'badge-latency badge-isma';
+                        aiLatencyBadge.textContent = `🧠 ISMA (${data.latency_ms}ms)`;
+                    } else if (currentProvider === 'gemini') {
                         aiLatencyBadge.className = 'badge-latency badge-gemini';
                         aiLatencyBadge.textContent = `⚡ Flash (${data.latency_ms}ms)`;
                     } else {
@@ -96,20 +138,21 @@ function initAiMentor() {
                 }
 
                 if (aiWelcomeText) {
-                    if (currentProvider === 'gemini') {
+                    if (currentProvider === 'isma') {
+                        aiWelcomeText.innerHTML = `Estou conectado ao <strong>ISMA IA (${data.current_model_label || data.current_model})</strong> e conheço toda a arquitetura de tabelas e regras de performance do Totvs Consinco.`;
+                    } else if (currentProvider === 'gemini') {
                         aiWelcomeText.innerHTML = 'Estou conectado ao <strong>Google Gemini Flash</strong> de alta velocidade e conheço toda a arquitetura de tabelas e regras de performance do Totvs Consinco.';
                     } else {
                         aiWelcomeText.innerHTML = 'Estou conectado ao seu <strong>Ollama local</strong> e conheço toda a arquitetura de tabelas e regras de performance do Totvs Consinco.';
                     }
                 }
 
-                // Atualizar seletor de modelos
                 updateModelDropdown(data);
             } else {
                 isAiOnline = false;
                 if (aiStatusDot) {
                     aiStatusDot.className = 'ai-status-dot offline';
-                    aiStatusDot.title = 'Mentor Offline (Sem chave Gemini ou Ollama offline)';
+                    aiStatusDot.title = 'Mentor Offline (Verifique ISMA, Gemini ou Ollama)';
                 }
                 if (aiStatusText) aiStatusText.textContent = 'Offline';
                 if (aiLatencyBadge) {
@@ -127,12 +170,24 @@ function initAiMentor() {
 
     function updateModelDropdown(data) {
         if (!aiModelSelect) return;
-        const currentVal = data.current_model || 'gemini-3.5-flash-lite';
-        
+        const currentVal = data.current_model || 'gpt-6.2-sol';
+
         let html = '';
-        
+
+        // Grupo ISMA IA (Principal)
+        html += '<optgroup label="🧠 ISMA IA (Servidor GPU Principal)">';
+        const ismaModels = data.isma_models || ismaModelsList;
+        const labels = data.isma_model_labels || ismaModelLabels;
+        ismaModels.forEach(m => {
+            const isSelected = m === currentVal ? 'selected' : '';
+            const lbl = labels[m] || m;
+            const statusHint = data.isma_online ? '' : (!data.isma_configured ? ' [⚙️ Configurar]' : ' [Offline]');
+            html += `<option value="${m}" ${isSelected}>🧠 ${lbl}${statusHint}</option>`;
+        });
+        html += '</optgroup>';
+
         // Grupo Gemini Flash
-        html += '<optgroup label="⚡ Google Gemini (Nuvem Ultrarrápida < 1s)">';
+        html += '<optgroup label="⚡ Google Gemini (API Direta)">';
         const geminiModels = data.gemini_models || ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.7-flash', 'gemini-flash-latest'];
         geminiModels.forEach(m => {
             const isSelected = m === currentVal ? 'selected' : '';
@@ -143,7 +198,7 @@ function initAiMentor() {
 
         // Grupo Ollama Local
         if (data.ollama_models && data.ollama_models.length > 0) {
-            html += '<optgroup label="🖥️ Ollama (Local - Mais Lento)">';
+            html += '<optgroup label="🖥️ Ollama (Local)">';
             data.ollama_models.filter(m => !m.toLowerCase().includes('hermes')).forEach(m => {
                 const isSelected = m === currentVal ? 'selected' : '';
                 html += `<option value="${m}" ${isSelected}>🖥️ ${m}</option>`;
@@ -159,27 +214,51 @@ function initAiMentor() {
         aiModelSelect.innerHTML = html;
     }
 
-    // 2. Modal de Configuração do Gemini
-    function openGeminiModal() {
+    function switchConfigTab(tab) {
+        activeConfigTab = tab;
+        providerTabs.forEach(t => {
+            t.classList.toggle('active', t.getAttribute('data-provider-tab') === tab);
+        });
+        if (panelIsma) panelIsma.style.display = tab === 'isma' ? 'block' : 'none';
+        if (panelGemini) panelGemini.style.display = tab === 'gemini' ? 'block' : 'none';
+        if (geminiTestResult) geminiTestResult.style.display = 'none';
+    }
+
+    providerTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            switchConfigTab(tab.getAttribute('data-provider-tab') || 'isma');
+        });
+    });
+
+    // 2. Modal de Configuração (ISMA / Gemini)
+    function openGeminiModal(preferredTab = null) {
         if (!geminiModal) return;
         geminiModal.style.display = 'flex';
         geminiModal.classList.add('active');
         if (geminiTestResult) geminiTestResult.style.display = 'none';
 
-        // Carregar config atual
         fetch('/api/ai/config')
             .then(r => r.json())
             .then(cfg => {
+                if (inputIsmaUrl) inputIsmaUrl.value = cfg.isma_url || 'https://isma.baklizi.com.br:8443';
+                if (inputIsmaUser) inputIsmaUser.value = cfg.isma_user || '';
+                if (inputIsmaPassword) {
+                    inputIsmaPassword.value = '';
+                    inputIsmaPassword.placeholder = cfg.isma_configured ? 'Senha configurada (deixe vazio para manter)' : 'Digite a senha do ISMA';
+                }
+                if (selectIsmaModalModel && cfg.current_model && detectModelProvider(cfg.current_model) === 'isma') {
+                    selectIsmaModalModel.value = cfg.current_model;
+                }
                 if (cfg.has_gemini_key && inputGeminiKey) {
                     inputGeminiKey.placeholder = `Chave configurada (${cfg.masked_key}). Digite para alterar.`;
                 }
-                if (cfg.current_model && selectGeminiModalModel) {
-                    selectGeminiModalModel.value = cfg.current_model.startsWith('gemini') ? cfg.current_model : 'gemini-3.5-flash-lite';
+                if (cfg.current_model && selectGeminiModalModel && detectModelProvider(cfg.current_model) === 'gemini') {
+                    selectGeminiModalModel.value = cfg.current_model;
                 }
+                const targetTab = preferredTab || (cfg.provider === 'gemini' ? 'gemini' : 'isma');
+                switchConfigTab(targetTab);
             })
             .catch(console.error);
-
-        if (inputGeminiKey) inputGeminiKey.focus();
     }
 
     function closeGeminiModal() {
@@ -233,36 +312,52 @@ function initAiMentor() {
         });
     }
 
-    // Testar Chave Gemini
+    // Testar Conexão (ISMA ou Gemini)
     if (btnTestGeminiKey) {
         btnTestGeminiKey.addEventListener('click', async () => {
-            const keyVal = inputGeminiKey ? inputGeminiKey.value.trim() : '';
-            const modelVal = selectGeminiModalModel ? selectGeminiModalModel.value : 'gemini-3.5-flash-lite';
-
             btnTestGeminiKey.disabled = true;
             btnTestGeminiKey.textContent = '⏳ Testando...';
             if (geminiTestResult) {
                 geminiTestResult.style.display = 'block';
                 geminiTestResult.className = 'gemini-test-result testing';
-                geminiTestResult.innerHTML = '⚡ Enviando requisição de teste para o Google Gemini Flash...';
+                geminiTestResult.innerHTML = activeConfigTab === 'isma'
+                    ? '🧠 Testando autenticação e modelos no servidor ISMA...'
+                    : '⚡ Enviando requisição de teste para o Google Gemini Flash...';
             }
 
             try {
-                const resp = await fetch('/api/ai/test_gemini', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ gemini_api_key: keyVal, model: modelVal })
-                });
+                let resp;
+                if (activeConfigTab === 'isma') {
+                    resp = await fetch('/api/ai/test_isma', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            isma_url: inputIsmaUrl ? inputIsmaUrl.value.trim() : '',
+                            isma_user: inputIsmaUser ? inputIsmaUser.value.trim() : '',
+                            isma_password: inputIsmaPassword ? inputIsmaPassword.value.trim() : '',
+                            model: selectIsmaModalModel ? selectIsmaModalModel.value : 'gpt-6.2-sol'
+                        })
+                    });
+                } else {
+                    const keyVal = inputGeminiKey ? inputGeminiKey.value.trim() : '';
+                    const modelVal = selectGeminiModalModel ? selectGeminiModalModel.value : 'gemini-3.5-flash-lite';
+                    resp = await fetch('/api/ai/test_gemini', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ gemini_api_key: keyVal, model: modelVal })
+                    });
+                }
+
                 const data = await resp.json();
                 btnTestGeminiKey.disabled = false;
                 btnTestGeminiKey.textContent = '🧪 Testar Conexão';
 
                 if (data.success) {
                     geminiTestResult.className = 'gemini-test-result success';
-                    geminiTestResult.innerHTML = `✅ <strong>Conexão bem-sucedida!</strong> Respondido pelo <code>${data.model}</code> em <strong>${data.latency_ms} ms</strong>.`;
+                    geminiTestResult.innerHTML = `✅ <strong>Conexão bem-sucedida!</strong> ${data.message || `Respondido em ${data.latency_ms} ms`}`;
                 } else {
                     geminiTestResult.className = 'gemini-test-result error';
-                    geminiTestResult.innerHTML = `❌ <strong>Falha na validação:</strong> ${data.error || 'Verifique se a chave de API é válida.'}`;
+                    geminiTestResult.innerHTML = `❌ <strong>Falha na validação:</strong> ${data.error || 'Verifique os dados informados.'}`;
                 }
             } catch (err) {
                 btnTestGeminiKey.disabled = false;
@@ -275,36 +370,46 @@ function initAiMentor() {
         });
     }
 
-    // Salvar Chave Gemini
+    // Salvar Configurações (ISMA ou Gemini)
     if (btnSaveGeminiKey) {
         btnSaveGeminiKey.addEventListener('click', async () => {
-            const keyVal = inputGeminiKey ? inputGeminiKey.value.trim() : '';
-            const modelVal = selectGeminiModalModel ? selectGeminiModalModel.value : 'gemini-3.5-flash-lite';
-
             btnSaveGeminiKey.disabled = true;
             btnSaveGeminiKey.textContent = '⏳ Salvando...';
+
+            const payload = activeConfigTab === 'isma'
+                ? {
+                    isma_url: inputIsmaUrl ? inputIsmaUrl.value.trim() : '',
+                    isma_user: inputIsmaUser ? inputIsmaUser.value.trim() : '',
+                    isma_password: inputIsmaPassword ? inputIsmaPassword.value.trim() : '',
+                    model: selectIsmaModalModel ? selectIsmaModalModel.value : 'gpt-6.2-sol'
+                }
+                : {
+                    gemini_api_key: inputGeminiKey ? inputGeminiKey.value.trim() : '',
+                    model: selectGeminiModalModel ? selectGeminiModalModel.value : 'gemini-3.5-flash-lite'
+                };
 
             try {
                 const resp = await fetch('/api/ai/config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ gemini_api_key: keyVal, model: modelVal })
+                    body: JSON.stringify(payload)
                 });
                 const data = await resp.json();
                 btnSaveGeminiKey.disabled = false;
-                btnSaveGeminiKey.textContent = '💾 Salvar e Ativar Flash';
+                btnSaveGeminiKey.textContent = '💾 Salvar e Ativar';
 
                 if (data.success) {
-                    showToast(`⚡ Gemini Flash ativado com sucesso! (${modelVal})`);
+                    const msgLabel = activeConfigTab === 'isma' ? `🧠 ISMA IA (${payload.model})` : `⚡ Gemini Flash (${payload.model})`;
+                    showToast(`${msgLabel} ativado com sucesso!`);
                     closeGeminiModal();
                     checkAiStatus();
-                    appendSystemMessage(`🚀 **Google Gemini Flash (${modelVal})** ativado com sucesso! Suas dúvidas e consultas agora respondem em velocidade máxima.`);
+                    appendSystemMessage(`🚀 **${msgLabel}** ativado com sucesso!`);
                 } else {
                     alert(`Erro ao salvar: ${data.error || 'Não foi possível salvar.'}`);
                 }
             } catch (err) {
                 btnSaveGeminiKey.disabled = false;
-                btnSaveGeminiKey.textContent = '💾 Salvar e Ativar Flash';
+                btnSaveGeminiKey.textContent = '💾 Salvar e Ativar';
                 alert(`Erro: ${err.message}`);
             }
         });
@@ -406,10 +511,14 @@ function initAiMentor() {
     if (aiModelSelect) {
         aiModelSelect.addEventListener('change', async () => {
             const selectedModel = aiModelSelect.value;
+            const prov = detectModelProvider(selectedModel);
 
-            // Se for modelo Gemini e não tiver chave, abrir modal
-            if (selectedModel.startsWith('gemini') && !hasGeminiKey) {
-                openGeminiModal();
+            if (prov === 'isma' && !isIsmaConfigured) {
+                openGeminiModal('isma');
+                return;
+            }
+            if (prov === 'gemini' && !hasGeminiKey) {
+                openGeminiModal('gemini');
                 if (selectGeminiModalModel) selectGeminiModalModel.value = selectedModel;
                 return;
             }
@@ -422,14 +531,14 @@ function initAiMentor() {
                 });
                 const res = await resp.json();
                 if (res.success) {
-                    const isGem = selectedModel.startsWith('gemini');
-                    const badgeTxt = isGem ? '⚡ Google Gemini Flash (Ultrarrápido)' : '🖥️ Ollama Local';
-                    appendSystemMessage(`Modelo do Mentor alterado para **${selectedModel}** (${badgeTxt}).`);
+                    const badgeTxt = prov === 'isma'
+                        ? '🧠 ISMA IA'
+                        : (prov === 'gemini' ? '⚡ Google Gemini Flash' : '🖥️ Ollama Local');
+                    const displayLabel = ismaModelLabels[selectedModel] || selectedModel;
+                    appendSystemMessage(`Modelo do Mentor alterado para **${displayLabel}** (${badgeTxt}).`);
                     checkAiStatus();
-                } else {
-                    if (selectedModel.startsWith('gemini')) {
-                        openGeminiModal();
-                    }
+                } else if (prov === 'isma' || prov === 'gemini') {
+                    openGeminiModal(prov);
                 }
             } catch (e) {
                 console.error(e);
@@ -459,7 +568,7 @@ function initAiMentor() {
                     <div class="ai-welcome-card">
                         <div class="ai-welcome-icon">🤖</div>
                         <h4>Olá! Eu sou o seu Mentor IA de SQL Consinco.</h4>
-                        <p>${currentProvider === 'gemini' ? 'Estou conectado ao <strong>Google Gemini Flash</strong> de alta velocidade' : 'Estou conectado ao seu <strong>Ollama local</strong>'} e conheço toda a arquitetura de tabelas e regras de performance do Totvs Consinco.</p>
+                        <p>${currentProvider === 'isma' ? 'Estou conectado ao <strong>ISMA IA</strong>' : (currentProvider === 'gemini' ? 'Estou conectado ao <strong>Google Gemini Flash</strong> de alta velocidade' : 'Estou conectado ao seu <strong>Ollama local</strong>')} e conheço toda a arquitetura de tabelas e regras de performance do Totvs Consinco.</p>
                         <p>Pergunte-me qualquer dúvida, peça para criar consultas ou corrigir erros!</p>
                     </div>
                 `;
@@ -518,9 +627,12 @@ function initAiMentor() {
                 chatHistory.push({ role: 'assistant', content: data.response });
                 appendChatMessage('assistant', data.response, data.extracted_sql, data.elapsed_seconds, data.provider);
             } else {
-                if (data.error && data.error.includes('Chave de API do Gemini não configurada')) {
-                    appendChatMessage('assistant', `🔑 **Chave Necessária:** Para usar o **Gemini Flash**, clique no ícone da chave 🔑 no topo para colar sua chave gratuita do Google AI Studio.`);
-                    openGeminiModal();
+                if (data.requires_isma_config) {
+                    appendChatMessage('assistant', `⚙️ **Configuração ISMA Necessária:** Clique no ícone ⚙️ no topo para configurar URL, usuário e senha do ISMA.`);
+                    openGeminiModal('isma');
+                } else if (data.error && data.error.includes('Chave de API do Gemini não configurada')) {
+                    appendChatMessage('assistant', `🔑 **Chave Necessária:** Para usar o **Gemini Flash**, clique no ícone ⚙️ no topo para colar sua chave gratuita do Google AI Studio.`);
+                    openGeminiModal('gemini');
                 } else {
                     appendChatMessage('assistant', `⚠️ **Aviso:** ${data.error || 'Não foi possível obter resposta do Mentor.'}`);
                 }
@@ -541,8 +653,8 @@ function initAiMentor() {
         const msgDiv = document.createElement('div');
         msgDiv.className = `ai-msg ${role}`;
 
-        const avatar = role === 'user' ? '👤' : (provider === 'gemini' ? '⚡' : '🤖');
-        const author = role === 'user' ? 'Você' : (provider === 'gemini' ? 'Mentor Gemini Flash' : 'Mentor IA');
+        const avatar = role === 'user' ? '👤' : (provider === 'isma' ? '🧠' : (provider === 'gemini' ? '⚡' : '🤖'));
+        const author = role === 'user' ? 'Você' : (provider === 'isma' ? 'Mentor ISMA' : (provider === 'gemini' ? 'Mentor Gemini Flash' : 'Mentor IA'));
         const meta = elapsed ? `<span class="ai-meta">⏱️ ${elapsed}s</span>` : '';
 
         // Formatação simples de Markdown
@@ -614,12 +726,13 @@ function initAiMentor() {
         div.id = id;
         div.className = 'ai-msg assistant ai-typing';
         let seconds = 0;
-        const isGem = aiModelSelect && aiModelSelect.value.startsWith('gemini');
-        const providerName = isGem ? 'Gemini Flash' : 'Ollama Local';
+        const prov = detectModelProvider(aiModelSelect ? aiModelSelect.value : '');
+        const providerName = prov === 'isma' ? 'ISMA' : (prov === 'gemini' ? 'Gemini Flash' : 'Ollama Local');
+        const avatarIcon = prov === 'isma' ? '🧠' : (prov === 'gemini' ? '⚡' : '🤖');
 
         div.innerHTML = `
             <div class="ai-msg-header">
-                <span class="ai-msg-avatar">${isGem ? '⚡' : '🤖'}</span>
+                <span class="ai-msg-avatar">${avatarIcon}</span>
                 <span class="ai-msg-author" id="typing-author-text">Mentor ${providerName} está processando... (0s)</span>
             </div>
             <div class="ai-typing-dots">
@@ -658,10 +771,11 @@ function initAiMentor() {
             const reqText = textSqlInput ? textSqlInput.value.trim() : '';
             if (!reqText) return;
 
-            const isGem = aiModelSelect && aiModelSelect.value.startsWith('gemini');
+            const prov = detectModelProvider(aiModelSelect ? aiModelSelect.value : '');
+            const provLabel = prov === 'isma' ? 'ISMA IA' : (prov === 'gemini' ? 'Google Gemini Flash' : 'modelo local');
             btnGenSql.disabled = true;
             btnGenSql.textContent = '⏳ Gerando SQL com IA...';
-            if (textSqlOutput) textSqlOutput.innerHTML = `<div class="ai-loading-box">Consultando ${isGem ? 'Google Gemini Flash' : 'modelo local'}...</div>`;
+            if (textSqlOutput) textSqlOutput.innerHTML = `<div class="ai-loading-box">Consultando ${provLabel}...</div>`;
 
             try {
                 const resp = await fetch('/api/ai/text_to_sql', {
@@ -708,8 +822,10 @@ function initAiMentor() {
                         }
                     });
                 } else {
-                    if (data.error && data.error.includes('Chave de API')) {
-                        openGeminiModal();
+                    if (data.requires_isma_config) {
+                        openGeminiModal('isma');
+                    } else if (data.error && data.error.includes('Chave de API')) {
+                        openGeminiModal('gemini');
                     }
                     textSqlOutput.innerHTML = `<div class="ai-error-box">❌ ${data.error}</div>`;
                 }
@@ -807,9 +923,12 @@ function initAiMentor() {
             if (data.success) {
                 appendChatMessage('assistant', data.explanation, data.fixed_sql, data.elapsed_seconds, data.provider);
             } else {
-                if (data.requires_key || (data.error && data.error.includes('Chave da API'))) {
-                    appendChatMessage('assistant', `🔑 **Ativação Necessária do Gemini Flash:** Para obter diagnósticos e correções em menos de 1 segundo, clique no ícone **🔑** no topo para colar sua chave gratuita do Google AI Studio.`);
-                    openGeminiModal();
+                if (data.requires_isma_config) {
+                    appendChatMessage('assistant', `⚙️ **Configuração ISMA Necessária:** Clique no ícone **⚙️** no topo para configurar o servidor ISMA.`);
+                    openGeminiModal('isma');
+                } else if (data.requires_key || (data.error && data.error.includes('Chave da API'))) {
+                    appendChatMessage('assistant', `🔑 **Ativação Necessária do Gemini Flash:** Para obter diagnósticos e correções em menos de 1 segundo, clique no ícone **⚙️** no topo para colar sua chave gratuita do Google AI Studio.`);
+                    openGeminiModal('gemini');
                 } else {
                     appendChatMessage('assistant', `⚠️ Não foi possível analisar o erro: ${data.error}`);
                 }

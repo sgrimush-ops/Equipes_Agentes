@@ -1,5 +1,5 @@
 {
-  "preferred_model": "gemini-3.6-flash",
+  "preferred_model": "gpt-6.2-sol",
   "last_gemini_latency_ms": 0,
   "gemini_api_key": ""
 }

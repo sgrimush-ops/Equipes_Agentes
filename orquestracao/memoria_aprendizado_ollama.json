@@ -1,6 +1,6 @@
 {
   "total_execucoes": 249,
-  "total_licoes": 41,
+  "total_licoes": 43,
   "licoes": [
     {
       "id": 1,
@@ -370,6 +370,24 @@
       "regra_aprendida": "No Consinco Consulta Criacao sempre envelopar CTEs com SELECT * FROM ( WITH ... ), usar apenas colunas reais do dicionario (MAX_PARAMETROHIST.VALOR, USUARIOMAQUINA; MAX_EMPRESA.NOMEREDUZIDO) e nunca terminar com ponto e virgula",
       "exemplo_errado": "WITH CTE AS (...) SELECT ... FROM CTE_USUARIOS_ADMIN U LEFT JOIN MAX_EMPRESA E ... ORDER BY H.DTAHORALTERACAO;",
       "exemplo_correto": "SELECT * FROM ( WITH CTE AS (...) SELECT ... FROM CTE_ALTERACOES_PARAM H LEFT JOIN MAX_EMPRESA E ... ORDER BY H.DTAHORALTERACAO DESC )"
+    },
+    {
+      "id": 42,
+      "data": "2026-12-18 17:37:03",
+      "categoria": "sql",
+      "erro_observado": "Uso de vírgula sobrando após a última coluna do SELECT antes do FROM (aceito no DuckDB, mas fatal no Oracle/Consinco).",
+      "regra_aprendida": "Nunca deixar vírgula após a última coluna antes da cláusula FROM; no Oracle gera ORA-00936: missing expression.",
+      "exemplo_errado": "SELECT p.seqproduto, p.desccompleta, FROM map_produto p",
+      "exemplo_correto": "SELECT p.seqproduto, p.desccompleta FROM map_produto p"
+    },
+    {
+      "id": 43,
+      "data": "2026-12-18 17:37:04",
+      "categoria": "sql",
+      "erro_observado": "Falha ao formatar datas Consinco no padrão YYYY-MM-DD-HH.MI.SS com TO_CHAR/TO_DATE no simulador DuckDB.",
+      "regra_aprendida": "No simulador Zona SQL (DuckDB + Parquet), usar _PARSE_ORACLE_DT e suportar máscaras DD-MM-YY, DD/MM/YYYY, HH24:MI:SS em TO_CHAR.",
+      "exemplo_errado": "TRY_CAST(v AS DATE) direto sobre 2026-02-02-09.33.54.000000",
+      "exemplo_correto": "TO_CHAR(mc.DTAHORALTERACAO, 'DD-MM-YY') usando _PARSE_ORACLE_DT"
     }
   ]
 }
