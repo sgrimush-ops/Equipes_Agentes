@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 249,
-  "total_licoes": 43,
+  "total_execucoes": 253,
+  "total_licoes": 44,
   "licoes": [
     {
       "id": 1,
@@ -388,6 +388,15 @@
       "regra_aprendida": "No simulador Zona SQL (DuckDB + Parquet), usar _PARSE_ORACLE_DT e suportar máscaras DD-MM-YY, DD/MM/YYYY, HH24:MI:SS em TO_CHAR.",
       "exemplo_errado": "TRY_CAST(v AS DATE) direto sobre 2026-02-02-09.33.54.000000",
       "exemplo_correto": "TO_CHAR(mc.DTAHORALTERACAO, 'DD-MM-YY') usando _PARSE_ORACLE_DT"
+    },
+    {
+      "id": 44,
+      "data": "2026-12-21 10:09:24",
+      "categoria": "sql",
+      "erro_observado": "Duplo scan na MRL_CUSTODIA e calculo artificial de total vendido em comparativo de promocoes",
+      "regra_aprendida": "Em consultas de promocao (MRLV_BASEPRODPROMOC + MRL_CUSTODIA), usar CTE_PROMO e CTE_VENDAS com /*+ MATERIALIZE */ em scan unico; exibir QTD_ANTERIOR, QTD_ATUAL, VDA_FIN_ANTERIOR e VDA_FIN_ATUAL (VLRTOTALVDA) lado a lado sem somar periodos, e calcular CRESCIMENTO (%) com 1 casa decimal (FM999G990D0) tratando divisao por zero. Para filtro de oferta com coringa % em :LT1 usar UPPER(M.PROMOCAO) LIKE '%' || UPPER(TRIM(:LT1)) || '%', mantendo :LS1 para Comprador.",
+      "exemplo_errado": "LEFT JOINs repetidos na MRL_CUSTODIA e coluna VALOR_TOTAL_VENDIDO multiplicando PRECOPROMOCIONAL * QTD_ATUAL",
+      "exemplo_correto": "CTE_VENDAS com scan unico em MRL_CUSTODIA usando SUM(CASE WHEN DTAENTRADASAIDA BETWEEN ... THEN VLRTOTALVDA ELSE 0 END) e CRESCIMENTO com TO_CHAR(CRESCIMENTO_NUM, 'FM999G990D0') || '%'"
     }
   ]
 }

@@ -385,3 +385,25 @@ Quando criamos colunas dedicadas para um tipo específico de acordo (ex: `VALOR_
    - `TOTAL_VLRACORDO` soma apenas onde `NVL(VLR_ACORDO_ACRJBP, 0) = 0`.
    - `TOTAL_VLR_ACORDO_ACRJBP` soma os contratos ACRJBP.
    - Assim, a soma das duas colunas bate 100% com o faturamento contábil total sem qualquer centavo duplicado.
+
+---
+
+## 11. Coluna de Tipo de Acordo do Cadastro (`MAC_TIPOACORDO` -> `TIPO_ACORDO_CAD`)
+
+### Contexto
+Na consulta de acordos comerciais, a coluna `TIPO_ACORDO` já existente representa o campo `MSUV_ACORDOPROMOC.TIPOACORDO` (`1 = VERBA EXTRA`, `2 = SELL-OUT`, `3 = SELL-IN`). Para exibir também o tipo específico cadastrado no ERP (ex.: `3-Rebaixa de Preço`, `9-ACRJBP`, `10-Carnaval`), é necessário buscar `CODTIPOACORDO` na `MSU_ACORDOPROMOC` cruzada com `MAC_TIPOACORDO`.
+
+### Padrão Homologado
+1. **Join na `CTE_VALORES_BRUTOS`:**
+   Aproveitar o `LEFT JOIN MSU_ACORDOPROMOC AC` já existente e adicionar:
+   ```sql
+   LEFT JOIN MAC_TIPOACORDO MTA ON MTA.CODTIPOACORDO = AC.CODTIPOACORDO
+   ```
+2. **Projeção sem Conflito de Alias e sem Mexer no `GROUP BY`:**
+   Projetar como `TIPO_ACORDO_CAD` utilizando `MAX(...)` para manter a granularidade da `CTE_VALORES_BRUTOS`:
+   ```sql
+   MAX(CASE WHEN AC.CODTIPOACORDO IS NOT NULL THEN TO_CHAR(AC.CODTIPOACORDO) || CASE WHEN TRIM(MTA.DESCRICAO) IS NOT NULL THEN '-' || TRIM(MTA.DESCRICAO) ELSE '' END ELSE NULL END) AS TIPO_ACORDO_CAD
+   ```
+3. **Propagação e Alinhamento `UNION ALL`:**
+   - Propagar `TIPO_ACORDO_CAD` em `CTE_VALORES_PRE` e `CTE_BASE` (`CTE_CLASSIFICADA_PRE` e `CTE_CLASSIFICADA` herdam via `SELECT *`).
+   - Incluir `TIPO_ACORDO_CAD` no `SELECT` externo, `X.TIPO_ACORDO_CAD AS TIPO_ACORDO_CAD` no bloco `ORDEM_LINHA = 1` e `NULL AS TIPO_ACORDO_CAD` exatamente na mesma posição do bloco `ORDEM_LINHA = 2` (`TOTAL GERAL ->`).

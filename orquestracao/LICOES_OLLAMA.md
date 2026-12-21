@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `249`
-- **Total de Lições Ensinadas pela IA Online**: `43`
-- **Última Atualização**: `18/12/2026 17:37:04`
+- **Total de Tarefas Executadas pelo Ollama**: `253`
+- **Total de Lições Ensinadas pela IA Online**: `44`
+- **Última Atualização**: `21/12/2026 11:35:34`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -269,3 +269,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **No simulador Zona SQL (DuckDB + Parquet), usar _PARSE_ORACLE_DT e suportar máscaras DD-MM-YY, DD/MM/YYYY, HH24:MI:SS em TO_CHAR.**
 - ❌ **Como NÃO fazer**: `TRY_CAST(v AS DATE) direto sobre 2026-02-02-09.33.54.000000`
 - ✅ **Como FAZER**: `TO_CHAR(mc.DTAHORALTERACAO, 'DD-MM-YY') usando _PARSE_ORACLE_DT`
+
+### 📌 Lição #44 — Categoria: `SQL` (2026-12-21 10:09:24)
+- **Erro Identificado na Revisão**: Duplo scan na MRL_CUSTODIA e calculo artificial de total vendido em comparativo de promocoes
+- **Regra Definitiva Aprendida**: **Em consultas de promocao (MRLV_BASEPRODPROMOC + MRL_CUSTODIA), usar CTE_PROMO e CTE_VENDAS com /*+ MATERIALIZE */ em scan unico; exibir QTD_ANTERIOR, QTD_ATUAL, VDA_FIN_ANTERIOR e VDA_FIN_ATUAL (VLRTOTALVDA) lado a lado sem somar periodos, e calcular CRESCIMENTO (%) com 1 casa decimal (FM999G990D0) tratando divisao por zero. Para filtro de oferta com coringa % em :LT1 usar UPPER(M.PROMOCAO) LIKE '%' || UPPER(TRIM(:LT1)) || '%', mantendo :LS1 para Comprador.**
+- ❌ **Como NÃO fazer**: `LEFT JOINs repetidos na MRL_CUSTODIA e coluna VALOR_TOTAL_VENDIDO multiplicando PRECOPROMOCIONAL * QTD_ATUAL`
+- ✅ **Como FAZER**: `CTE_VENDAS com scan unico em MRL_CUSTODIA usando SUM(CASE WHEN DTAENTRADASAIDA BETWEEN ... THEN VLRTOTALVDA ELSE 0 END) e CRESCIMENTO com TO_CHAR(CRESCIMENTO_NUM, 'FM999G990D0') || '%'`
