@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `253`
-- **Total de Lições Ensinadas pela IA Online**: `44`
-- **Última Atualização**: `21/12/2026 11:35:34`
+- **Total de Tarefas Executadas pelo Ollama**: `254`
+- **Total de Lições Ensinadas pela IA Online**: `45`
+- **Última Atualização**: `21/12/2026 17:52:59`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -275,3 +275,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Em consultas de promocao (MRLV_BASEPRODPROMOC + MRL_CUSTODIA), usar CTE_PROMO e CTE_VENDAS com /*+ MATERIALIZE */ em scan unico; exibir QTD_ANTERIOR, QTD_ATUAL, VDA_FIN_ANTERIOR e VDA_FIN_ATUAL (VLRTOTALVDA) lado a lado sem somar periodos, e calcular CRESCIMENTO (%) com 1 casa decimal (FM999G990D0) tratando divisao por zero. Para filtro de oferta com coringa % em :LT1 usar UPPER(M.PROMOCAO) LIKE '%' || UPPER(TRIM(:LT1)) || '%', mantendo :LS1 para Comprador.**
 - ❌ **Como NÃO fazer**: `LEFT JOINs repetidos na MRL_CUSTODIA e coluna VALOR_TOTAL_VENDIDO multiplicando PRECOPROMOCIONAL * QTD_ATUAL`
 - ✅ **Como FAZER**: `CTE_VENDAS com scan unico em MRL_CUSTODIA usando SUM(CASE WHEN DTAENTRADASAIDA BETWEEN ... THEN VLRTOTALVDA ELSE 0 END) e CRESCIMENTO com TO_CHAR(CRESCIMENTO_NUM, 'FM999G990D0') || '%'`
+
+### 📌 Lição #45 — Categoria: `SQL` (2026-12-21 17:52:59)
+- **Erro Identificado na Revisão**: Gerou texto markdown no .sql, iniciou com WITH sem SELECT * FROM, omitiu /*+ MATERIALIZE */, usou alias A inexistente na CTE_CUSTOS, errou lojas divergentes (17 e 6) e truncou o SQL no final
+- **Regra Definitiva Aprendida**: **Arquivos .sql para Consinco devem conter apenas SQL puro sem markdown ou comentarios, iniciar com SELECT * FROM (, usar /*+ MATERIALIZE */ nas CTEs e conferir todos os aliases de tabela**
+- ❌ **Como NÃO fazer**: `Claro, aqui esta... WITH CTE_CUSTOS AS ( SELECT A.NROEMPRESA ... FROM MRL_PRODUTOEMPRESA PE`
+- ✅ **Como FAZER**: `SELECT * FROM ( WITH CTE_CUSTOS AS ( SELECT /*+ MATERIALIZE */ PE.NROEMPRESA ... FROM MRL_PRODUTOEMPRESA PE ... )`
