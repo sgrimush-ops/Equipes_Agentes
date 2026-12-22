@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `254`
-- **Total de Lições Ensinadas pela IA Online**: `45`
-- **Última Atualização**: `21/12/2026 17:52:59`
+- **Total de Tarefas Executadas pelo Ollama**: `257`
+- **Total de Lições Ensinadas pela IA Online**: `47`
+- **Última Atualização**: `22/12/2026 09:46:08`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -281,3 +281,15 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Arquivos .sql para Consinco devem conter apenas SQL puro sem markdown ou comentarios, iniciar com SELECT * FROM (, usar /*+ MATERIALIZE */ nas CTEs e conferir todos os aliases de tabela**
 - ❌ **Como NÃO fazer**: `Claro, aqui esta... WITH CTE_CUSTOS AS ( SELECT A.NROEMPRESA ... FROM MRL_PRODUTOEMPRESA PE`
 - ✅ **Como FAZER**: `SELECT * FROM ( WITH CTE_CUSTOS AS ( SELECT /*+ MATERIALIZE */ PE.NROEMPRESA ... FROM MRL_PRODUTOEMPRESA PE ... )`
+
+### 📌 Lição #46 — Categoria: `SQL` (2026-12-22 08:44:52)
+- **Erro Identificado na Revisão**: Usou AS T em alias de subquery no Oracle (ORA-00933), escreveu QTENTRADA em vez de QTDENTRADA, referenciou D.QTDSAIDA em vez do alias D.QTD_SAIDA e omitiu /*+ MATERIALIZE */
+- **Regra Definitiva Aprendida**: **Em Oracle nunca usar AS antes de alias de tabela/subquery, manter nomes exatos de colunas (QTDENTRADA) e aliases da CTE (QTD_SAIDA) e sempre usar /*+ MATERIALIZE */ nas CTEs**
+- ❌ **Como NÃO fazer**: `SELECT * FROM ( ... C.QTENTRADA ... WHERE D.QTDSAIDA <> 0 ) AS T`
+- ✅ **Como FAZER**: `SELECT * FROM ( WITH CTE_DIAS AS ( SELECT /*+ MATERIALIZE */ ... C.QTDENTRADA ... WHERE D.QTD_SAIDA <> 0 )`
+
+### 📌 Lição #47 — Categoria: `SQL` (2026-12-22 09:24:39)
+- **Erro Identificado na Revisão**: Gerou texto explicativo em portugues no arquivo .sql em vez do codigo Oracle SQL executavel
+- **Regra Definitiva Aprendida**: **Arquivos .sql devem conter exclusivamente codigo Oracle SQL executavel, iniciando diretamente com SELECT * FROM (, sem explicacoes ou markdown**
+- ❌ **Como NÃO fazer**: `A consulta SQL fornecida e uma consulta complexa que busca...`
+- ✅ **Como FAZER**: `SELECT * FROM ( WITH CTE_ENTRADAS AS ( SELECT /*+ MATERIALIZE */ ... ) SELECT ... FROM CTE_ENTRADAS )`
