@@ -56,20 +56,41 @@ class MixProcessor:
         """
         ocr = self._get_ocr()
 
-        # 1. Checagem prioritária de janela modal ativa em foco (Delphi / Consinco)
+        # 1. Checagem prioritária de janela modal ativa em foco (via ctypes nativo do Windows, sem depender de pywin32)
         try:
-            import win32gui
-            hwnd = win32gui.GetForegroundWindow()
-            title = win32gui.GetWindowText(hwnd).strip()
+            import ctypes
+            from ctypes import wintypes
+            user32 = ctypes.windll.user32
+            hwnd = user32.GetForegroundWindow()
+            length = user32.GetWindowTextLengthW(hwnd)
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+            title = buf.value.strip()
+
             if title in ["Atenção", "Atencao", "Aviso", "Mensagem", "Erro", "Confirmação", "Atenção!"] or \
                title.startswith("Atenção") or title.startswith("Atencao") or title.startswith("Aviso"):
-                
-                rect = win32gui.GetWindowRect(hwnd) # (left, top, right, bottom)
-                x1, y1, x2, y2 = rect
+
+                rect = wintypes.RECT()
+                user32.GetWindowRect(hwnd, ctypes.byref(rect))
+                x1, y1, x2, y2 = rect.left, rect.top, rect.right, rect.bottom
                 w_pop = max(1, x2 - x1)
                 h_pop = max(1, y2 - y1)
-                
-                # Se for janela modal de popup (e não a janela principal inteira do ERP)
+
+                # Lê textos nativos dos controles/botões filhos (ex: &Sim, &Não, &OK, mensagem)
+                child_texts = []
+                WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+                def _enum_cb(ch_hwnd, _lparam):
+                    clen = user32.GetWindowTextLengthW(ch_hwnd)
+                    if clen > 0:
+                        cbuf = ctypes.create_unicode_buffer(clen + 1)
+                        user32.GetWindowTextW(ch_hwnd, cbuf, clen + 1)
+                        txt = cbuf.value.strip()
+                        if txt:
+                            child_texts.append(txt.upper())
+                    return True
+                user32.EnumChildWindows(hwnd, WNDENUMPROC(_enum_cb), 0)
+                texto_controles = " ".join(child_texts)
+
                 texto_popup = ""
                 if 50 < w_pop < 1200 and 30 < h_pop < 800:
                     pop_shot = pyautogui.screenshot(region=(max(0, x1), max(0, y1), w_pop, h_pop))
@@ -78,24 +99,41 @@ class MixProcessor:
                         res, _ = ocr(pop_np)
                         if res:
                             texto_popup = " ".join([item[1].upper() for item in res])
-                
+
+                    # Fallback visual dentro do próprio popup (sem depender de OCR)
+                    if not texto_popup:
+                        tmpl_limp_path = os.path.join(self.base_dir, 'captura_tela', 'popup_limpeza_caracteres.png')
+                        if not os.path.exists(tmpl_limp_path):
+                            tmpl_limp_path = 'captura_tela/popup_limpeza_caracteres.png'
+                        if os.path.exists(tmpl_limp_path):
+                            tmpl_limp = cv2.imread(tmpl_limp_path)
+                            if tmpl_limp is not None and pop_np.shape[0] >= tmpl_limp.shape[0] and pop_np.shape[1] >= tmpl_limp.shape[1]:
+                                pop_bgr = cv2.cvtColor(pop_np, cv2.COLOR_RGB2BGR)
+                                res_m = cv2.matchTemplate(pop_bgr, tmpl_limp, cv2.TM_CCOEFF_NORMED)
+                                _, mv, _, _ = cv2.minMaxLoc(res_m)
+                                if mv >= 0.85:
+                                    return True, "limpeza_caracteres"
+
+                texto_combinado = f"{texto_popup} {texto_controles}".strip()
+
                 # Classificação precisa pelo texto contido estritamente DENTRO da janela do popup
-                if ("SELECAO INVERSA" in texto_popup and "PULMAO" in texto_popup) or \
-                   ("NORMA DE SELECAO" in texto_popup) or \
-                   ("NAO PODE SER DIFERENTE" in texto_popup):
+                if ("SELECAO INVERSA" in texto_combinado and "PULMAO" in texto_combinado) or \
+                   ("NORMA DE SELECAO" in texto_combinado) or \
+                   ("NAO PODE SER DIFERENTE" in texto_combinado):
                     return True, "selecao_inversa"
-                
-                if ("ACENTUACAO" in texto_popup or "ACENTUA" in texto_popup) or \
-                   ("CARACTERES ESPECIAIS" in texto_popup) or \
-                   ("DESEJA LIMPAR" in texto_popup):
+
+                if ("ACENTUACAO" in texto_combinado or "ACENTUA" in texto_combinado) or \
+                   ("CARACTERES ESPECIAIS" in texto_combinado) or \
+                   ("DESEJA LIMPAR" in texto_combinado) or \
+                   ("&SIM" in child_texts or "SIM" in child_texts):
                     return True, "limpeza_caracteres"
-                
-                if not texto_popup:
+
+                if not texto_combinado:
                     return True, f"modal_generico ({title})"
-                
-                return True, f"modal_generico ({title}: {texto_popup[:30]})"
+
+                return True, f"modal_generico ({title}: {texto_combinado[:30]})"
         except Exception as e:
-            print(f"[MixProcessor] Erro na verificação win32gui do popup: {e}")
+            print(f"[MixProcessor] Erro na verificação ctypes do popup: {e}")
 
         # 2. Checagem visual com RapidOCR (restringindo à área do Consinco para NUNCA ler o log/menu do GAM)
         try:
@@ -118,16 +156,31 @@ class MixProcessor:
         except Exception as e:
             print(f"[MixProcessor] Erro na verificação OCR do popup: {e}")
 
-        # 3. Fallback de Template Matching com limiar rigoroso (apenas template completo de aviso de seleção inversa)
+        # 3. Fallback de Template Matching com limiar rigoroso (limpeza de caracteres e seleção inversa)
         try:
-            tmpl_path = 'captura_tela/aviso.png'
+            shot_full = pyautogui.screenshot()
+            shot_full_bgr = cv2.cvtColor(np.array(shot_full), cv2.COLOR_RGB2BGR)
+
+            tmpl_limp_path = os.path.join(self.base_dir, 'captura_tela', 'popup_limpeza_caracteres.png')
+            if not os.path.exists(tmpl_limp_path):
+                tmpl_limp_path = 'captura_tela/popup_limpeza_caracteres.png'
+            if os.path.exists(tmpl_limp_path):
+                tmpl_limp = cv2.imread(tmpl_limp_path)
+                if tmpl_limp is not None and shot_full_bgr.shape[0] >= tmpl_limp.shape[0] and shot_full_bgr.shape[1] >= tmpl_limp.shape[1]:
+                    res_limp = cv2.matchTemplate(shot_full_bgr, tmpl_limp, cv2.TM_CCOEFF_NORMED)
+                    _, max_limp, _, _ = cv2.minMaxLoc(res_limp)
+                    if max_limp >= 0.85:
+                        return True, "limpeza_caracteres"
+
+            tmpl_path = os.path.join(self.base_dir, 'captura_tela', 'aviso.png')
+            if not os.path.exists(tmpl_path):
+                tmpl_path = 'captura_tela/aviso.png'
             if os.path.exists(tmpl_path):
                 tmpl = cv2.imread(tmpl_path)
                 if tmpl is not None:
                     sw, sh = pyautogui.size()
                     w_scan = int(sw * 0.65)
-                    screenshot = pyautogui.screenshot(region=(0, 0, w_scan, sh))
-                    screenshot_bgr = cv2.cvtColor(np.array(screenshot), cv2.COLOR_RGB2BGR)
+                    screenshot_bgr = shot_full_bgr[:, :w_scan]
                     res = cv2.matchTemplate(screenshot_bgr, tmpl, cv2.TM_CCOEFF_NORMED)
                     _, max_val, _, _ = cv2.minMaxLoc(res)
                     if max_val >= 0.88:
@@ -666,55 +719,92 @@ class MixProcessor:
 
     def _detectar_status_lojas_tela(self):
         """
-        Lê a região das empresas na aba de Mix/Empresa e retorna um dicionário
+        Lê a coluna 'Ativo Compra' das empresas na aba de Mix/Empresa e retorna um dicionário
         com o status atual de cada loja na tela ('A' para Ativo, 'I' para Inativo).
-        Utiliza RapidOCR em lote na coluna do grid com alta precisão e velocidade.
+        Utiliza RapidOCR em lote na coluna do grid com recorte dinâmico pelas coordenadas calibradas.
         """
         status_tela = {}
         if not self.coords:
             return status_tela
-            
+
         store_coords = [self.coords.get(f"loja_{st}") for st in self.store_list if self.coords.get(f"loja_{st}")]
         if not store_coords:
             return status_tela
-            
-        min_y = max(0, min(c[1] for c in store_coords) - 40)
+
         sw, sh = pyautogui.size()
-        max_y = min(sh, max(c[1] for c in store_coords) + 30)
-        
+        x_coords = [c[0] for c in store_coords]
+        y_coords = [c[1] for c in store_coords]
+        min_x = max(0, min(x_coords) - 55)
+        max_x = min(sw, max(x_coords) + 65)
+        min_y = max(0, min(y_coords) - 40)
+        max_y = min(sh, max(y_coords) + 30)
+        reg_w = max(80, max_x - min_x)
+        reg_h = max(40, max_y - min_y)
+
+        def _parse_status_text(txt):
+            t_upper = str(txt or "").upper().strip()
+            if 'INATIV' in t_upper or 'INAT' in t_upper:
+                return 'I'
+            if 'ATIV' in t_upper or 'ATV' in t_upper:
+                return 'A'
+            return None
+
         try:
-            screenshot = pyautogui.screenshot(region=(30, min_y, 220, max_y - min_y))
+            screenshot = pyautogui.screenshot(region=(min_x, min_y, reg_w, reg_h))
             img_np = np.array(screenshot)
-            
+
             ocr = self._get_ocr()
             if ocr:
-                res, _ = ocr(img_np)
+                # Upscale 2x melhora a leitura de fontes pequenas do Delphi (Inativo/Ativo)
+                img_up = cv2.resize(img_np, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
+                res, _ = ocr(img_up)
                 if res:
                     itens_lidos = []
                     for box, text, score in res:
-                        y_center = min_y + (box[0][1] + box[2][1]) / 2.0
+                        y_center = min_y + ((box[0][1] + box[2][1]) / 2.0) / 2.0
                         itens_lidos.append({'text': text.strip(), 'y': y_center, 'score': score})
-                        
+
                     for st in self.store_list:
                         coord_loja = self.coords.get(f"loja_{st}")
                         if not coord_loja:
                             continue
                         y_ref = coord_loja[1]
-                        
-                        # Faixa vertical com tolerância estrita de alinhamento com a linha da loja (máx 7px, pois o espaçamento entre linhas é ~17px)
+
+                        # Tolerância estrita de alinhamento vertical (espaçamento entre linhas é ~17px)
                         candidatos = [it for it in itens_lidos if abs(it['y'] - y_ref) <= 7]
                         candidatos.sort(key=lambda it: abs(it['y'] - y_ref))
                         for it in candidatos:
-                            t_upper = it['text'].upper()
-                            if 'INATIV' in t_upper or 'INAT' in t_upper:
-                                status_tela[st] = 'I'
+                            st_val = _parse_status_text(it['text'])
+                            if st_val:
+                                status_tela[st] = st_val
                                 break
-                            elif 'ATIV' in t_upper or 'ATV' in t_upper:
-                                status_tela[st] = 'A'
+
+                # Fallback para linhas não detectadas (ex: linha selecionada com fundo azul escuro e texto branco)
+                for st in self.store_list:
+                    if st in status_tela:
+                        continue
+                    coord_loja = self.coords.get(f"loja_{st}")
+                    if not coord_loja:
+                        continue
+                    y_loc = int(coord_loja[1] - min_y)
+                    y1 = max(0, y_loc - 9)
+                    y2 = min(img_np.shape[0], y_loc + 9)
+                    if y2 <= y1:
+                        continue
+                    faixa = img_np[y1:y2, :]
+                    if faixa.mean() < 140:
+                        faixa = cv2.bitwise_not(faixa)
+                    faixa_up = cv2.resize(faixa, None, fx=2.5, fy=2.5, interpolation=cv2.INTER_CUBIC)
+                    res_f, _ = ocr(faixa_up)
+                    if res_f:
+                        for _, text, _ in res_f:
+                            st_val = _parse_status_text(text)
+                            if st_val:
+                                status_tela[st] = st_val
                                 break
         except Exception as e:
             print(f"[MixProcessor] Aviso na leitura OCR de status da tela: {e}")
-            
+
         return status_tela
 
     def _normalize_header(self, value):
@@ -917,7 +1007,10 @@ class MixProcessor:
                     arquivos = glob.glob(f'captura_tela/status_{stat_name}*.png')
                 for path_img in arquivos:
                     tmplt = cv2.imread(path_img)
-                    if tmplt is not None: templates_cv2[stat_name].append(tmplt)
+                    if tmplt is not None:
+                        # Usa o miolo vertical (remove 2px de borda sup/inf) para evitar interferência da borda de foco do grid Delphi
+                        t_use = tmplt[2:-2, :] if tmplt.shape[0] >= 16 else tmplt
+                        templates_cv2[stat_name].append(t_use)
             
             tem_algum_template = len(templates_cv2['ativo']) > 0 or len(templates_cv2['inativo']) > 0
             
@@ -1106,6 +1199,7 @@ class MixProcessor:
                 cd15_ativo = (cd15_status == "A")
 
                 # --- Loop de Lojas ---
+                alterou_alguma_loja = False
                 for loja_str in self.store_list:
                     if stop_event and stop_event.is_set(): break
                     
@@ -1148,40 +1242,46 @@ class MixProcessor:
                     elif loja_str in lojas_forcar_inativo: status = "I"
                     else: continue
 
-                    # Se a loja veio EXPLICITAMENTE da planilha, NUNCA pula por detecção visual (garante 100% de execução para a loja pedida)
-                    vem_da_planilha = (st_planilha is not None)
+                    # Só altera o mix onde o status na tela está diferente do desejado (vale para TI, grupos e lojas explícitas)
+                    if status_tela.get(loja_str) == status:
+                        continue
 
-                    if not vem_da_planilha:
-                        # 1. VERIFICAÇÃO PRIMÁRIA VIA OCR: Se a loja automática já está no status desejado na tela, PULA!
-                        # Evita alterar/inativar empresas fantasmas (009, 010, 020, 021, 022, 023, 050, 900, 901, 902)
-                        if status_tela.get(loja_str) == status:
-                            continue
-
-                        # 2. Fallback visual de Template Matching se o OCR não detectou esta loja específica
-                        if tela_bgr is not None and loja_str not in status_tela:
-                            try:
-                                coord_loja = self.coords[f"loja_{loja_str}"]
-                                local_y = coord_loja[1] - min_y
-                                slice_y1 = max(0, local_y - 7)
-                                slice_y2 = min(h_region, local_y + 7)
-                                fatia = tela_bgr[slice_y1:slice_y2, :]
-                                
-                                maior_c = 0; mel_est = None
-                                for st_n, t_list in templates_cv2.items():
-                                    for t in t_list:
-                                        res = cv2.matchTemplate(fatia, t, cv2.TM_CCOEFF_NORMED)
-                                        _, mx, _, _ = cv2.minMaxLoc(res)
-                                        if mx > maior_c: maior_c = mx; mel_est = "A" if st_n == "ativo" else "I"
-                                
-                                if maior_c >= 0.85 and mel_est == status: 
-                                    continue # PULA! Já está correto.
-                            except: pass
+                    # Fallback visual de Template Matching se o OCR não detectou esta loja específica
+                    if tela_bgr is not None and loja_str not in status_tela:
+                        try:
+                            coord_loja = self.coords[f"loja_{loja_str}"]
+                            local_y = coord_loja[1] - min_y
+                            slice_y1 = max(0, local_y - 11)
+                            slice_y2 = min(h_region, local_y + 11)
+                            slice_x1 = max(0, coord_loja[0] - 60)
+                            slice_x2 = min(w_screen, coord_loja[0] + 75)
+                            fatia = tela_bgr[slice_y1:slice_y2, slice_x1:slice_x2]
+                            
+                            maior_c = 0; mel_est = None
+                            for st_n, t_list in templates_cv2.items():
+                                for t in t_list:
+                                    if fatia.shape[0] < t.shape[0] or fatia.shape[1] < t.shape[1]:
+                                        continue
+                                    res = cv2.matchTemplate(fatia, t, cv2.TM_CCOEFF_NORMED)
+                                    _, mx, _, _ = cv2.minMaxLoc(res)
+                                    if mx > maior_c: maior_c = mx; mel_est = "A" if st_n == "ativo" else "I"
+                            
+                            if maior_c >= 0.85 and mel_est == status: 
+                                continue # PULA! Já está correto.
+                        except Exception as e_tm:
+                            print(f"[MixProcessor] Aviso Template Matching loja {loja_str}: {e_tm}")
                     
                     # Mecânica de Clique via pynput (Regra 65 anti-DPI)
                     self._click(self.coords[f"loja_{loja_str}"])
                     time.sleep(0.04) # Intervalo seguro para o Delphi focar a célula
                     pyautogui.press('a' if status == "A" else 'i', presses=2, interval=0.03)
                     time.sleep(0.02)
+                    alterou_alguma_loja = True
+
+                if not alterou_alguma_loja:
+                    if update_callback:
+                        update_callback({'log': f"  -> {prod_str}: todas as lojas já estão no status desejado (nenhuma alteração feita)."})
+                    continue
 
                 # --- Registro Visual para Trava de Imagem (Anti-Aba Fantasma) ---
                 tela_valida_gray = None

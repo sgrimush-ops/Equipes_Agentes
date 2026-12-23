@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 257,
-  "total_licoes": 47,
+  "total_execucoes": 263,
+  "total_licoes": 48,
   "licoes": [
     {
       "id": 1,
@@ -424,6 +424,15 @@
       "regra_aprendida": "Arquivos .sql devem conter exclusivamente codigo Oracle SQL executavel, iniciando diretamente com SELECT * FROM (, sem explicacoes ou markdown",
       "exemplo_errado": "A consulta SQL fornecida e uma consulta complexa que busca...",
       "exemplo_correto": "SELECT * FROM ( WITH CTE_ENTRADAS AS ( SELECT /*+ MATERIALIZE */ ... ) SELECT ... FROM CTE_ENTRADAS )"
+    },
+    {
+      "id": 48,
+      "data": "2026-12-22 15:01:21",
+      "categoria": "sql",
+      "erro_observado": "Omitiu wrapper SELECT * FROM (...) com CTEs /*+ MATERIALIZE */, usou aliases inexistentes (PE, EMP, ENT) sem os JOINs e usou NOT IN em MLF_NOTAFISCAL sem filtrar na CTE de topo",
+      "regra_aprendida": "Sempre envelopar CTEs WITH /*+ MATERIALIZE */ em SELECT * FROM (...), declarar todos os JOINs usados no SELECT e aplicar Piramide de Afunilamento na primeira CTE antes de cruzar MLF_NOTAFISCAL/MLF_NFITEM, sem ponto e virgula final.",
+      "exemplo_errado": "SELECT P.DEPARTAMENTO FROM MAP_PRODUTO P WHERE P.SEQPRODUTO NOT IN (SELECT I.SEQPRODUTO FROM MLF_NOTAFISCAL NF ...);",
+      "exemplo_correto": "SELECT * FROM ( WITH CTE_PRODUTOS AS (SELECT /*+ MATERIALIZE */ ...), CTE_ENTRADAS AS (SELECT /*+ MATERIALIZE */ DISTINCT ... FROM MLF_NOTAFISCAL NF INNER JOIN CTE_PRODUTOS P ...) SELECT ... FROM CTE_PRODUTOS P INNER JOIN MRL_PRODUTOEMPRESA PE ... LEFT JOIN CTE_ENTRADAS ENT ... WHERE ENT.SEQPRODUTO IS NULL )"
     }
   ]
 }

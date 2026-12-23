@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `257`
-- **Total de Lições Ensinadas pela IA Online**: `47`
-- **Última Atualização**: `22/12/2026 09:46:08`
+- **Total de Tarefas Executadas pelo Ollama**: `263`
+- **Total de Lições Ensinadas pela IA Online**: `48`
+- **Última Atualização**: `23/12/2026 09:28:24`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -293,3 +293,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Arquivos .sql devem conter exclusivamente codigo Oracle SQL executavel, iniciando diretamente com SELECT * FROM (, sem explicacoes ou markdown**
 - ❌ **Como NÃO fazer**: `A consulta SQL fornecida e uma consulta complexa que busca...`
 - ✅ **Como FAZER**: `SELECT * FROM ( WITH CTE_ENTRADAS AS ( SELECT /*+ MATERIALIZE */ ... ) SELECT ... FROM CTE_ENTRADAS )`
+
+### 📌 Lição #48 — Categoria: `SQL` (2026-12-22 15:01:21)
+- **Erro Identificado na Revisão**: Omitiu wrapper SELECT * FROM (...) com CTEs /*+ MATERIALIZE */, usou aliases inexistentes (PE, EMP, ENT) sem os JOINs e usou NOT IN em MLF_NOTAFISCAL sem filtrar na CTE de topo
+- **Regra Definitiva Aprendida**: **Sempre envelopar CTEs WITH /*+ MATERIALIZE */ em SELECT * FROM (...), declarar todos os JOINs usados no SELECT e aplicar Piramide de Afunilamento na primeira CTE antes de cruzar MLF_NOTAFISCAL/MLF_NFITEM, sem ponto e virgula final.**
+- ❌ **Como NÃO fazer**: `SELECT P.DEPARTAMENTO FROM MAP_PRODUTO P WHERE P.SEQPRODUTO NOT IN (SELECT I.SEQPRODUTO FROM MLF_NOTAFISCAL NF ...);`
+- ✅ **Como FAZER**: `SELECT * FROM ( WITH CTE_PRODUTOS AS (SELECT /*+ MATERIALIZE */ ...), CTE_ENTRADAS AS (SELECT /*+ MATERIALIZE */ DISTINCT ... FROM MLF_NOTAFISCAL NF INNER JOIN CTE_PRODUTOS P ...) SELECT ... FROM CTE_PRODUTOS P INNER JOIN MRL_PRODUTOEMPRESA PE ... LEFT JOIN CTE_ENTRADAS ENT ... WHERE ENT.SEQPRODUTO IS NULL )`
