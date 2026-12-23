@@ -50,10 +50,15 @@ class MixProcessor:
         Retorna (tem_popup: bool, tipo_popup: str).
         Tipos retornados:
         - "selecao_inversa": popup de divergência entre Seleção Inversa e Pulmão
+        - "familia_caracteres": popup perguntando se deseja abrir Cadastro de Família por caracteres especiais
         - "limpeza_caracteres": popup solicitando limpeza de caracteres especiais / acentos na descrição
         - "modal_generico (...)": outro popup de aviso do Consinco
         - None: nenhum popup
         """
+        def _norm(txt):
+            mapa = str.maketrans("ÁÉÍÓÚÀÈÌÒÙÃÕÂÊÎÔÛÇ", "AEIOUAEIOUAOAEIOUC")
+            return str(txt or "").upper().translate(mapa)
+
         ocr = self._get_ocr()
 
         # 1. Checagem prioritária de janela modal ativa em foco (via ctypes nativo do Windows, sem depender de pywin32)
@@ -102,25 +107,34 @@ class MixProcessor:
 
                     # Fallback visual dentro do próprio popup (sem depender de OCR)
                     if not texto_popup:
-                        tmpl_limp_path = os.path.join(self.base_dir, 'captura_tela', 'popup_limpeza_caracteres.png')
-                        if not os.path.exists(tmpl_limp_path):
-                            tmpl_limp_path = 'captura_tela/popup_limpeza_caracteres.png'
-                        if os.path.exists(tmpl_limp_path):
-                            tmpl_limp = cv2.imread(tmpl_limp_path)
-                            if tmpl_limp is not None and pop_np.shape[0] >= tmpl_limp.shape[0] and pop_np.shape[1] >= tmpl_limp.shape[1]:
-                                pop_bgr = cv2.cvtColor(pop_np, cv2.COLOR_RGB2BGR)
-                                res_m = cv2.matchTemplate(pop_bgr, tmpl_limp, cv2.TM_CCOEFF_NORMED)
-                                _, mv, _, _ = cv2.minMaxLoc(res_m)
-                                if mv >= 0.85:
-                                    return True, "limpeza_caracteres"
+                        pop_bgr = cv2.cvtColor(pop_np, cv2.COLOR_RGB2BGR)
+                        for nome_tmpl, tipo_tmpl in [
+                            ('popup_familia_caracteres.png', 'familia_caracteres'),
+                            ('popup_limpeza_caracteres.png', 'limpeza_caracteres'),
+                        ]:
+                            tmpl_p = os.path.join(self.base_dir, 'captura_tela', nome_tmpl)
+                            if not os.path.exists(tmpl_p):
+                                tmpl_p = f'captura_tela/{nome_tmpl}'
+                            if os.path.exists(tmpl_p):
+                                tmpl_img = cv2.imread(tmpl_p)
+                                if tmpl_img is not None and pop_np.shape[0] >= tmpl_img.shape[0] and pop_np.shape[1] >= tmpl_img.shape[1]:
+                                    res_m = cv2.matchTemplate(pop_bgr, tmpl_img, cv2.TM_CCOEFF_NORMED)
+                                    _, mv, _, _ = cv2.minMaxLoc(res_m)
+                                    if mv >= 0.85:
+                                        return True, tipo_tmpl
 
-                texto_combinado = f"{texto_popup} {texto_controles}".strip()
+                texto_combinado = _norm(f"{texto_popup} {texto_controles}".strip())
 
                 # Classificação precisa pelo texto contido estritamente DENTRO da janela do popup
                 if ("SELECAO INVERSA" in texto_combinado and "PULMAO" in texto_combinado) or \
                    ("NORMA DE SELECAO" in texto_combinado) or \
                    ("NAO PODE SER DIFERENTE" in texto_combinado):
                     return True, "selecao_inversa"
+
+                if ("CADASTRO DE FAMILIA" in texto_combinado) or \
+                   ("FAMILIA SELECIONADA" in texto_combinado) or \
+                   ("ABRIR A APLICACAO" in texto_combinado and "FAMILIA" in texto_combinado):
+                    return True, "familia_caracteres"
 
                 if ("ACENTUACAO" in texto_combinado or "ACENTUA" in texto_combinado) or \
                    ("CARACTERES ESPECIAIS" in texto_combinado) or \
@@ -145,32 +159,40 @@ class MixProcessor:
                 screenshot_np = np.array(screenshot)
                 res, _ = ocr(screenshot_np)
                 if res:
-                    textos = " ".join([item[1].upper() for item in res])
+                    textos = _norm(" ".join([item[1] for item in res]))
                     if ("SELECAO INVERSA" in textos and "PULMAO" in textos and "NORMA" in textos) or \
                        ("NORMA DE SELECAO" in textos) or \
                        ("NAO PODE SER DIFERENTE" in textos):
                         return True, "selecao_inversa"
+                    if ("CADASTRO DE FAMILIA" in textos) or \
+                       ("FAMILIA SELECIONADA" in textos) or \
+                       ("ABRIR A APLICACAO" in textos and "FAMILIA" in textos):
+                        return True, "familia_caracteres"
                     if ("NAO E PERMITIDO O USO DE ACENTUACAO" in textos) or \
                        ("DESEJA LIMPAR OS CARACTERES" in textos):
                         return True, "limpeza_caracteres"
         except Exception as e:
             print(f"[MixProcessor] Erro na verificação OCR do popup: {e}")
 
-        # 3. Fallback de Template Matching com limiar rigoroso (limpeza de caracteres e seleção inversa)
+        # 3. Fallback de Template Matching com limiar rigoroso (família, limpeza de caracteres e seleção inversa)
         try:
             shot_full = pyautogui.screenshot()
             shot_full_bgr = cv2.cvtColor(np.array(shot_full), cv2.COLOR_RGB2BGR)
 
-            tmpl_limp_path = os.path.join(self.base_dir, 'captura_tela', 'popup_limpeza_caracteres.png')
-            if not os.path.exists(tmpl_limp_path):
-                tmpl_limp_path = 'captura_tela/popup_limpeza_caracteres.png'
-            if os.path.exists(tmpl_limp_path):
-                tmpl_limp = cv2.imread(tmpl_limp_path)
-                if tmpl_limp is not None and shot_full_bgr.shape[0] >= tmpl_limp.shape[0] and shot_full_bgr.shape[1] >= tmpl_limp.shape[1]:
-                    res_limp = cv2.matchTemplate(shot_full_bgr, tmpl_limp, cv2.TM_CCOEFF_NORMED)
-                    _, max_limp, _, _ = cv2.minMaxLoc(res_limp)
-                    if max_limp >= 0.85:
-                        return True, "limpeza_caracteres"
+            for nome_tmpl, tipo_tmpl in [
+                ('popup_familia_caracteres.png', 'familia_caracteres'),
+                ('popup_limpeza_caracteres.png', 'limpeza_caracteres'),
+            ]:
+                tmpl_p = os.path.join(self.base_dir, 'captura_tela', nome_tmpl)
+                if not os.path.exists(tmpl_p):
+                    tmpl_p = f'captura_tela/{nome_tmpl}'
+                if os.path.exists(tmpl_p):
+                    tmpl_img = cv2.imread(tmpl_p)
+                    if tmpl_img is not None and shot_full_bgr.shape[0] >= tmpl_img.shape[0] and shot_full_bgr.shape[1] >= tmpl_img.shape[1]:
+                        res_t = cv2.matchTemplate(shot_full_bgr, tmpl_img, cv2.TM_CCOEFF_NORMED)
+                        _, max_t, _, _ = cv2.minMaxLoc(res_t)
+                        if max_t >= 0.85:
+                            return True, tipo_tmpl
 
             tmpl_path = os.path.join(self.base_dir, 'captura_tela', 'aviso.png')
             if not os.path.exists(tmpl_path):
@@ -231,16 +253,22 @@ class MixProcessor:
         pyautogui.hotkey('alt', 'o')
         time.sleep(0.7)
 
-        # 2. Verifica se o 2º popup de Atenção ainda está na tela
-        tem_2o_pop, tipo_2o = self._detectar_popup_atencao()
-        if tem_2o_pop:
-            print(f"[MixProcessor] 2º popup detectado ({tipo_2o}). Fechando...")
+        # 2. Verifica se há outros popups de Atenção em sequência na tela
+        for _ in range(3):
+            tem_2o_pop, tipo_2o = self._detectar_popup_atencao()
+            if not tem_2o_pop:
+                break
+            print(f"[MixProcessor] 2º popup detectado ({tipo_2o}). Tratando...")
             self._salvar_print_debug("02_segundo_popup_atencao", info_texto=f"2º popup detectado: {tipo_2o}")
-            if tipo_2o == "limpeza_caracteres":
+            if tipo_2o == "familia_caracteres":
+                pyautogui.hotkey('alt', 'n')
+                time.sleep(0.7)
+            elif tipo_2o == "limpeza_caracteres":
                 pyautogui.hotkey('alt', 's')
+                time.sleep(0.5)
             else:
                 pyautogui.hotkey('alt', 'o')
-            time.sleep(0.5)
+                time.sleep(0.5)
 
         self._salvar_print_debug("02_apos_fechar_popups", info_texto="Popups fechados, prestes a clicar na aba")
 
@@ -1297,10 +1325,27 @@ class MixProcessor:
                 pyautogui.press('f4')
                 time.sleep(0.8)
                 
-                # Detecção e Tratamento Automatizado dos Popups do Consinco
-                tem_popup, tipo_popup = self._detectar_popup_atencao()
-                if tem_popup:
-                    if tipo_popup == "selecao_inversa":
+                # Detecção e Tratamento Automatizado dos Popups do Consinco (suporta sequência de popups)
+                for _tentativa_popup in range(5):
+                    tem_popup, tipo_popup = self._detectar_popup_atencao()
+                    if not tem_popup and _tentativa_popup == 0:
+                        for _ in range(4):
+                            time.sleep(0.3)
+                            tem_popup, tipo_popup = self._detectar_popup_atencao()
+                            if tem_popup:
+                                break
+                    if not tem_popup:
+                        break
+
+                    if tipo_popup == "familia_caracteres":
+                        print("[MixProcessor] Popup de Cadastro de Família (caracteres especiais) detectado! Respondendo Não (Alt+N)...")
+                        if update_callback:
+                            update_callback({'status': 'Popup de Família detectado: respondendo Não (Alt+N)...'})
+                        self._salvar_print_debug("popup_familia_caracteres", info_texto="Popup família: enviando Alt+N")
+                        time.sleep(0.2)
+                        pyautogui.hotkey('alt', 'n')
+                        time.sleep(0.7)
+                    elif tipo_popup == "selecao_inversa":
                         print(f"[MixProcessor] Popup de SELEÇÃO INVERSA detectado! Executando tratamento de Seleção Inversa e Forma de Abastecimento...")
                         self.tratar_popup_selecao_inversa_e_abastecimento(update_callback=update_callback, stop_event=stop_event)
                         time.sleep(0.8)
@@ -1316,8 +1361,6 @@ class MixProcessor:
                         print(f"[MixProcessor] Popup detectado ({tipo_popup}). Fechando com Alt+O...")
                         pyautogui.hotkey('alt', 'o')
                         time.sleep(0.5)
-                else:
-                    time.sleep(0.4)
 
             pyautogui.press('f2')
             if update_callback: update_callback({'status': 'Concluído', 'finished': True})

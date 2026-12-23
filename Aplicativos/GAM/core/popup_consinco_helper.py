@@ -44,6 +44,13 @@ class PopupConsincoHelper:
             return "selecao_inversa"
 
         if (
+            ("CADASTRO DE FAMILIA" in combinado)
+            or ("FAMILIA SELECIONADA" in combinado)
+            or ("ABRIR A APLICACAO" in combinado and "FAMILIA" in combinado)
+        ):
+            return "familia_caracteres"
+
+        if (
             ("ACENTUACAO" in combinado)
             or ("ACENTUA" in combinado)
             or ("CARACTERES ESPECIAIS" in combinado)
@@ -74,15 +81,38 @@ class PopupConsincoHelper:
 
                     if 50 < w_pop < 1200 and 30 < h_pop < 800:
                         texto_popup = ""
-                        if ocr:
-                            try:
-                                pop_shot = pyautogui.screenshot(region=(max(0, x1), max(0, y1), w_pop, h_pop))
-                                res, _ = ocr(np.array(pop_shot))
+                        pop_np = None
+                        try:
+                            pop_shot = pyautogui.screenshot(region=(max(0, x1), max(0, y1), w_pop, h_pop))
+                            pop_np = np.array(pop_shot)
+                            if ocr:
+                                res, _ = ocr(pop_np)
                                 if res:
                                     texto_popup = " ".join([item[1] for item in res])
+                        except Exception:
+                            pass
+
+                        tipo = self.classificar_texto_popup(texto_popup, title)
+                        if tipo == "modal_erro" and not texto_popup and pop_np is not None:
+                            try:
+                                import os
+                                base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                                pop_bgr = cv2.cvtColor(pop_np, cv2.COLOR_RGB2BGR)
+                                for nome_tmpl, tipo_tmpl in [
+                                    ("popup_familia_caracteres.png", "familia_caracteres"),
+                                    ("popup_limpeza_caracteres.png", "limpeza_caracteres"),
+                                ]:
+                                    tmpl_p = os.path.join(base_dir, "captura_tela", nome_tmpl)
+                                    if os.path.exists(tmpl_p):
+                                        tmpl_img = cv2.imread(tmpl_p)
+                                        if tmpl_img is not None and pop_np.shape[0] >= tmpl_img.shape[0] and pop_np.shape[1] >= tmpl_img.shape[1]:
+                                            res_m = cv2.matchTemplate(pop_bgr, tmpl_img, cv2.TM_CCOEFF_NORMED)
+                                            _, mv, _, _ = cv2.minMaxLoc(res_m)
+                                            if mv >= 0.85:
+                                                tipo = tipo_tmpl
+                                                break
                             except Exception:
                                 pass
-                        tipo = self.classificar_texto_popup(texto_popup, title)
                         detalhe = f"{title}: {texto_popup[:140]}".strip(": ")
                         return True, tipo, detalhe
             except Exception:
@@ -135,6 +165,11 @@ class PopupConsincoHelper:
         time.sleep(0.3)
         pyautogui.press('enter')
         time.sleep(0.5)
+
+    @staticmethod
+    def responder_popup_nao():
+        pyautogui.hotkey('alt', 'n')
+        time.sleep(0.7)
 
     @staticmethod
     def pausar_para_intervencao_manual(mensagem_usuario):
@@ -201,6 +236,19 @@ class PopupConsincoHelper:
         detectado, tipo_popup, detalhe = self.detectar_aviso_popup(timeout_segundos=timeout_detect)
         if not detectado:
             return True
+
+        if tipo_popup == "familia_caracteres":
+            if self.update_callback:
+                self.update_callback({
+                    'log': f'Popup de Cadastro de Família detectado {contexto_log}. Respondendo Não (Alt+N)...'
+                })
+            self.responder_popup_nao()
+
+            ainda_aberto, novo_tipo, novo_detalhe = self.detectar_aviso_popup(timeout_segundos=1.0)
+            if not ainda_aberto:
+                return True
+            tipo_popup = novo_tipo
+            detalhe = novo_detalhe
 
         if tipo_popup == "limpeza_caracteres":
             if self.update_callback:
