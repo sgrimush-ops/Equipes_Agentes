@@ -9,8 +9,10 @@ Na tela **Consulta Criação** do ERP TOTVS Consinco, abra o cadastro da consult
 | `:DT1` | Data Inicial | Data | Informe a data de início do período de auditoria. |
 | `:DT2` | Data Final | Data | Informe a data de fim do período de auditoria. |
 | `:LT1` | Logins dos usuários | Literal | Informe os logins separados por vírgula ou digite `TODOS` para consultar sem filtrar por login. |
+| `:LT2` | Grupos / Funções | Literal | Informe os grupos separados por vírgula (aceita `%`, ex: `comer%, receb%`) ou `TODOS` para não filtrar. |
 
 **Exemplo de preenchimento de `:LT1`:** `alsoares,raquines,diovf,lusena,anvieira`
+**Exemplo de preenchimento de `:LT2`:** `comer%, receb%` ou `supply`
 
 Não cadastre variáveis `LSx`. O filtro de usuários é preenchido diretamente em `:LT1`, sem SQL de lista de seleção.
 
