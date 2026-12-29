@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 275,
-  "total_licoes": 48,
+  "total_execucoes": 279,
+  "total_licoes": 51,
   "licoes": [
     {
       "id": 1,
@@ -433,6 +433,33 @@
       "regra_aprendida": "Sempre envelopar CTEs WITH /*+ MATERIALIZE */ em SELECT * FROM (...), declarar todos os JOINs usados no SELECT e aplicar Piramide de Afunilamento na primeira CTE antes de cruzar MLF_NOTAFISCAL/MLF_NFITEM, sem ponto e virgula final.",
       "exemplo_errado": "SELECT P.DEPARTAMENTO FROM MAP_PRODUTO P WHERE P.SEQPRODUTO NOT IN (SELECT I.SEQPRODUTO FROM MLF_NOTAFISCAL NF ...);",
       "exemplo_correto": "SELECT * FROM ( WITH CTE_PRODUTOS AS (SELECT /*+ MATERIALIZE */ ...), CTE_ENTRADAS AS (SELECT /*+ MATERIALIZE */ DISTINCT ... FROM MLF_NOTAFISCAL NF INNER JOIN CTE_PRODUTOS P ...) SELECT ... FROM CTE_PRODUTOS P INNER JOIN MRL_PRODUTOEMPRESA PE ... LEFT JOIN CTE_ENTRADAS ENT ... WHERE ENT.SEQPRODUTO IS NULL )"
+    },
+    {
+      "id": 49,
+      "data": "2026-12-29 09:08:11",
+      "categoria": "python",
+      "erro_observado": "Gerou especificacao textual de XLSX em vez de codigo Python executavel",
+      "regra_aprendida": "Quando a categoria for python e o prompt pedir um script Python, retornar exclusivamente codigo Python puro e executavel, sem texto explicativo ou especificacao de planilha.",
+      "exemplo_errado": "Dashboard de Incineracao de Produtos — Estrutura para XLSX...",
+      "exemplo_correto": "import json\\nfrom pathlib import Path\\n..."
+    },
+    {
+      "id": 50,
+      "data": "2026-12-29 12:09:39",
+      "categoria": "sql",
+      "erro_observado": "Pedido de compra de fornecedor externo em transito (QTDTOTTRANSITO > 0) sumia da base de ruptura porque MAXV_MSUPEDIDOSUPRIMREC zerava o saldo e a CTE TRANSITO filtrava apenas SEQFORNECEDOR IN (15, 16, 50).",
+      "regra_aprendida": "Na CTE PEND_COMPRA (Arquivo_Gera_Base_Principal.sql), sempre unir via UNION ALL o saldo de MAXV_MSUPEDIDOSUPRIMREC (TIPPEDIDOSUPRIM = 'C') com MSU_PSITEMRECEBER.QTDTOTTRANSITO dos pedidos de compra de fornecedores externos (PS.TIPPEDIDOSUPRIM = 'C' AND PS.SEQFORNECEDOR NOT IN (15, 16, 50) AND NVL(R.QTDTOTTRANSITO, 0) > 0), mantendo TRANSITO exclusivo para transferencias entre CDs (15, 16, 50).",
+      "exemplo_errado": "Filtrar apenas MAXV_MSUPEDIDOSUPRIMREC em PEND_COMPRA e apenas SEQFORNECEDOR IN (15, 16, 50) em TRANSITO.",
+      "exemplo_correto": "Unir na CTE PEND_COMPRA o saldo de MAXV_MSUPEDIDOSUPRIMREC com QTDTOTTRANSITO de MSU_PSITEMRECEBER para PS.TIPPEDIDOSUPRIM = 'C' AND PS.SEQFORNECEDOR NOT IN (15, 16, 50)."
+    },
+    {
+      "id": 51,
+      "data": "2026-12-29 12:09:43",
+      "categoria": "sql",
+      "erro_observado": "Necessidade de incluir preco de venda atual e indicador de promocao na base principal (abase.txt / Arquivo_Gera_Base_Principal.sql) sem duplicar linhas por segmento ou embalagem.",
+      "regra_aprendida": "Usar CTE PRECOS materializada cruzando MRL_PRODEMPSEG com MAX_EMPRESA (S.NROSEGMENTO = ME.NROSEGMENTOPRINC) e MAD_FAMSEGMENTO (S.QTDEMBALAGEM = NVL(FS.PADRAOEMBVENDA, 1)), agrupando por (SEQPRODUTO, NROEMPRESA) com MAX(ROUND(NVL(NULLIF(S.PRECOVALIDPROMOC, 0), S.PRECOVALIDNORMAL), 2)) AS PRECO e MAX(CASE WHEN NVL(S.PRECOVALIDPROMOC, 0) > 0 THEN 'P' END) AS PROMOCAO.",
+      "exemplo_errado": "Cruzar MRL_PRODEMPSEG sem filtrar NROSEGMENTOPRINC e PADRAOEMBVENDA ou sem agrupar por loja/produto.",
+      "exemplo_correto": "CTE PRECOS com /*+ MATERIALIZE */ filtrando NROSEGMENTO = ME.NROSEGMENTOPRINC e QTDEMBALAGEM = NVL(FS.PADRAOEMBVENDA, 1) e GROUP BY S.SEQPRODUTO, S.NROEMPRESA."
     }
   ]
 }

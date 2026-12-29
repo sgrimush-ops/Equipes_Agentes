@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `275`
-- **Total de Lições Ensinadas pela IA Online**: `48`
-- **Última Atualização**: `28/12/2026 09:19:11`
+- **Total de Tarefas Executadas pelo Ollama**: `279`
+- **Total de Lições Ensinadas pela IA Online**: `51`
+- **Última Atualização**: `29/12/2026 12:09:43`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -299,3 +299,21 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Sempre envelopar CTEs WITH /*+ MATERIALIZE */ em SELECT * FROM (...), declarar todos os JOINs usados no SELECT e aplicar Piramide de Afunilamento na primeira CTE antes de cruzar MLF_NOTAFISCAL/MLF_NFITEM, sem ponto e virgula final.**
 - ❌ **Como NÃO fazer**: `SELECT P.DEPARTAMENTO FROM MAP_PRODUTO P WHERE P.SEQPRODUTO NOT IN (SELECT I.SEQPRODUTO FROM MLF_NOTAFISCAL NF ...);`
 - ✅ **Como FAZER**: `SELECT * FROM ( WITH CTE_PRODUTOS AS (SELECT /*+ MATERIALIZE */ ...), CTE_ENTRADAS AS (SELECT /*+ MATERIALIZE */ DISTINCT ... FROM MLF_NOTAFISCAL NF INNER JOIN CTE_PRODUTOS P ...) SELECT ... FROM CTE_PRODUTOS P INNER JOIN MRL_PRODUTOEMPRESA PE ... LEFT JOIN CTE_ENTRADAS ENT ... WHERE ENT.SEQPRODUTO IS NULL )`
+
+### 📌 Lição #49 — Categoria: `PYTHON` (2026-12-29 09:08:11)
+- **Erro Identificado na Revisão**: Gerou especificacao textual de XLSX em vez de codigo Python executavel
+- **Regra Definitiva Aprendida**: **Quando a categoria for python e o prompt pedir um script Python, retornar exclusivamente codigo Python puro e executavel, sem texto explicativo ou especificacao de planilha.**
+- ❌ **Como NÃO fazer**: `Dashboard de Incineracao de Produtos — Estrutura para XLSX...`
+- ✅ **Como FAZER**: `import json\nfrom pathlib import Path\n...`
+
+### 📌 Lição #50 — Categoria: `SQL` (2026-12-29 12:09:39)
+- **Erro Identificado na Revisão**: Pedido de compra de fornecedor externo em transito (QTDTOTTRANSITO > 0) sumia da base de ruptura porque MAXV_MSUPEDIDOSUPRIMREC zerava o saldo e a CTE TRANSITO filtrava apenas SEQFORNECEDOR IN (15, 16, 50).
+- **Regra Definitiva Aprendida**: **Na CTE PEND_COMPRA (Arquivo_Gera_Base_Principal.sql), sempre unir via UNION ALL o saldo de MAXV_MSUPEDIDOSUPRIMREC (TIPPEDIDOSUPRIM = 'C') com MSU_PSITEMRECEBER.QTDTOTTRANSITO dos pedidos de compra de fornecedores externos (PS.TIPPEDIDOSUPRIM = 'C' AND PS.SEQFORNECEDOR NOT IN (15, 16, 50) AND NVL(R.QTDTOTTRANSITO, 0) > 0), mantendo TRANSITO exclusivo para transferencias entre CDs (15, 16, 50).**
+- ❌ **Como NÃO fazer**: `Filtrar apenas MAXV_MSUPEDIDOSUPRIMREC em PEND_COMPRA e apenas SEQFORNECEDOR IN (15, 16, 50) em TRANSITO.`
+- ✅ **Como FAZER**: `Unir na CTE PEND_COMPRA o saldo de MAXV_MSUPEDIDOSUPRIMREC com QTDTOTTRANSITO de MSU_PSITEMRECEBER para PS.TIPPEDIDOSUPRIM = 'C' AND PS.SEQFORNECEDOR NOT IN (15, 16, 50).`
+
+### 📌 Lição #51 — Categoria: `SQL` (2026-12-29 12:09:43)
+- **Erro Identificado na Revisão**: Necessidade de incluir preco de venda atual e indicador de promocao na base principal (abase.txt / Arquivo_Gera_Base_Principal.sql) sem duplicar linhas por segmento ou embalagem.
+- **Regra Definitiva Aprendida**: **Usar CTE PRECOS materializada cruzando MRL_PRODEMPSEG com MAX_EMPRESA (S.NROSEGMENTO = ME.NROSEGMENTOPRINC) e MAD_FAMSEGMENTO (S.QTDEMBALAGEM = NVL(FS.PADRAOEMBVENDA, 1)), agrupando por (SEQPRODUTO, NROEMPRESA) com MAX(ROUND(NVL(NULLIF(S.PRECOVALIDPROMOC, 0), S.PRECOVALIDNORMAL), 2)) AS PRECO e MAX(CASE WHEN NVL(S.PRECOVALIDPROMOC, 0) > 0 THEN 'P' END) AS PROMOCAO.**
+- ❌ **Como NÃO fazer**: `Cruzar MRL_PRODEMPSEG sem filtrar NROSEGMENTOPRINC e PADRAOEMBVENDA ou sem agrupar por loja/produto.`
+- ✅ **Como FAZER**: `CTE PRECOS com /*+ MATERIALIZE */ filtrando NROSEGMENTO = ME.NROSEGMENTOPRINC e QTDEMBALAGEM = NVL(FS.PADRAOEMBVENDA, 1) e GROUP BY S.SEQPRODUTO, S.NROEMPRESA.`
