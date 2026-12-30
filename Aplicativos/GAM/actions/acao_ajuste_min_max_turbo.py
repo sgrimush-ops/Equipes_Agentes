@@ -343,6 +343,42 @@ class AcaoAjusteMinMaxTurbo(BaseAction):
                 return "Abast: -"
             return f"Abast: {str(val).strip()}"
 
+        def formatar_rank(val):
+            if pd.isna(val) or val is None or str(val).strip() in ('', 'nan', 'None'):
+                return "Rank: -"
+            return f"Rank: {str(val).strip().upper()}"
+
+        def formatar_variacao(val, min_novo=None, min_ant=None):
+            pct = None
+            if not (pd.isna(val) or val is None or str(val).strip() in ('', 'nan', 'None')):
+                texto = str(val).strip()
+                if texto.endswith('%'):
+                    try:
+                        pct = float(texto[:-1].replace(',', '.'))
+                    except Exception:
+                        return f"Var: {texto}"
+                else:
+                    try:
+                        pct = float(texto.replace(',', '.')) * 100.0
+                    except Exception:
+                        return f"Var: {texto}"
+            elif min_novo not in ("", None) and min_ant not in ("", None) and not (pd.isna(min_novo) or pd.isna(min_ant)):
+                try:
+                    m_novo = float(str(min_novo).replace(',', '.'))
+                    m_ant = float(str(min_ant).replace(',', '.'))
+                    if m_ant > 0:
+                        pct = ((m_novo - m_ant) / m_ant) * 100.0
+                    elif m_novo > 0:
+                        return "Var: Novo (+)"
+                    else:
+                        pct = 0.0
+                except Exception:
+                    return "Var: -"
+            if pct is None:
+                return "Var: -"
+            sinal = "+" if pct > 0 else ""
+            return f"Var: {sinal}{pct:.1f}%"
+
         def escrever_valor_campo(valor):
             pyautogui.write(str(valor), interval=INTERVAL_DIGITACAO)
             time.sleep(SLEEP_CAMPO)
@@ -358,13 +394,14 @@ class AcaoAjusteMinMaxTurbo(BaseAction):
             count += 1
             faltam = total_produtos - count
             descricao_produto = str(df_grupo['DESCRICAO_PRODUTO'].iloc[0]) if 'DESCRICAO_PRODUTO' in df_grupo.columns else ""
+            rank_produto_str = formatar_rank(df_grupo['RANK'].iloc[0] if 'RANK' in df_grupo.columns else None)
             lojas_processar = df_grupo.set_index('EMPRESA').to_dict('index')
             ultima_loja = max(lojas_processar.keys()) if lojas_processar else 1
 
             if update_callback:
                 update_callback({
                     'status': f'Processando {count}/{total_produtos} (Faltam {faltam})',
-                    'log': f'Iniciando: {int(codigo_produto)} - {descricao_produto} | Lojas: 1 até {ultima_loja}'
+                    'log': f'Iniciando: {int(codigo_produto)} - {descricao_produto} | {rank_produto_str} | Lojas: 1 até {ultima_loja}'
                 })
 
             # 2. Comando "F2", limpa a tela para digitação;
@@ -431,16 +468,21 @@ class AcaoAjusteMinMaxTurbo(BaseAction):
                 val_pe = buscar_valor_coluna(dados_loja, 'MAXIMO_PONTO_EXTRA', 'MAX_PONTO_EXTRA', 'PONTO_EXTRA', 'MAXIMO_PE')
                 val_gondola = buscar_valor_coluna(dados_loja, 'capacidade_gondola', 'CAPACIDADE_GONDOLA', 'CAP_GONDOLA', 'GONDOLA')
                 val_abast = buscar_valor_coluna(dados_loja, 'FORMA_ABASTECIMENTO', 'forma_abastecimento', 'ABASTECIMENTO', 'FORMA_ABAST')
+                val_rank = buscar_valor_coluna(dados_loja, 'RANK', 'rank')
+                val_var = buscar_valor_coluna(dados_loja, 'PERC_VARIACAO_MINIMO', 'perc_variacao_minimo')
+                val_min_ant = buscar_valor_coluna(dados_loja, 'QUANTIDADE_ESTOQUE_MINIMO', 'quantidade_estoque_minimo')
 
                 pe_str = formatar_ponto_extra(val_pe)
                 gondola_str = formatar_gondola(val_gondola)
                 abast_str = formatar_abastecimento(val_abast)
+                rank_str = formatar_rank(val_rank)
+                var_str = formatar_variacao(val_var, min_val, val_min_ant)
 
                 if update_callback:
                     update_callback({
                         'log': (
-                            f'Loja {num_loja} | Produto: {int(codigo_produto)} - {descricao_produto} | '
-                            f'Escrevendo min={min_val!r} max={max_val!r} | '
+                            f'Loja {num_loja} | Produto: {int(codigo_produto)} - {descricao_produto} | {rank_str} | '
+                            f'Escrevendo min={min_val!r} max={max_val!r} ({var_str}) | '
                             f'{pe_str} | {gondola_str} | {abast_str}'
                         )
                     })

@@ -167,7 +167,7 @@ def calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_look
 
     venda_media = venda_periodo / dias_relatorio
 
-    # Identificar classificação ABC do produto (Regra 18: A+, A-, B+, B-, C+, C-)
+    # Identificar classificação ABC do produto (A+, A-, B+, B-, C+, C-)
     rank_val = row.get('RANK', None)
     rank_produto = (
         str(rank_val).strip().upper()
@@ -188,43 +188,36 @@ def calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_look
     pct_diferenca = float(regras_loja.get('pct_diferenca_alvo', 0.35))
     fator_diff = pct_diferenca / max(0.01, (1.0 - pct_diferenca))
 
-    # 1. Obter estoque mínimo de segurança com base nas vendas (Regra 7 / Regra 18)
+    # 1. Obter estoque mínimo de segurança com base nas vendas (Regra 7)
     dept = str(row.get('DEPARTAMENTO', '')).strip().upper()
     dias_seguranca_padrao = 5
     if dias_seguranca_lookup:
         dias_seguranca_padrao = dias_seguranca_lookup.get(dept, 5)
 
+    # Aplica redução de dias para lojas em tratamento especial (ex: lojas 4 e 14 em reforma)
+    dias_seguranca = max(min_dias_seg_floor, dias_seguranca_padrao - reducao_dias_seg)
+    dias_seguranca = _aplicar_excecao_dias_seguranca(
+        dias_seguranca,
+        codigo_empresa,
+        dept,
+        row.get('DESCRICAO_PRODUTO', ''),
+        min_dias_seg_floor,
+        excecoes_dias_lookup,
+    )
     if is_rank_c:
-        # Regra 18: Produtos Ranking C têm dias de segurança fixados em 2 dias (sobrepondo as outras regras)
-        dias_seguranca = 2
+        # Regra 18c: Ranking C assume 60% dos dias de segurança (arredondado para cima, mínimo 1 dia)
+        dias_seguranca = max(1, int(math.ceil(dias_seguranca * 0.60)))
     else:
-        # Aplica redução de dias para lojas em tratamento especial (ex: lojas 4 e 14 em reforma)
-        dias_seguranca = max(min_dias_seg_floor, dias_seguranca_padrao - reducao_dias_seg)
-        dias_seguranca = _aplicar_excecao_dias_seguranca(
-            dias_seguranca,
-            codigo_empresa,
-            dept,
-            row.get('DESCRICAO_PRODUTO', ''),
-            min_dias_seg_floor,
-            excecoes_dias_lookup,
-        )
+        dias_seguranca = max(1, int(dias_seguranca))
     minimo_dias = dias_seguranca * venda_media
 
-    # 2. Definir o piso mínimo do produto (Regras 4, 10, 14 e Regra 18 para Ranking C)
-    if is_rank_c:
-        # Regra 18: Produtos Ranking C têm piso de 3 unidades apenas para itens unitários (emb == 1)
-        # e respeitam o mínimo de 40% da embalagem quando a embalagem de transferência for > 1
-        min_piso_unitario = 3.0
-        max_piso_unitario = 6
-        if embalagem == 1:
-            min_floor = 3.0
-            regra_minimo = 'RANK_C_PISO_3_UNITARIO'
-        else:
-            min_floor = 0.40 * embalagem
-            regra_minimo = 'RANK_C_PISO_40_EMBALAGEM'
-    elif embalagem == 1:
+    # 2. Definir o piso mínimo do produto (Regras 4, 10, 14 e Regra 18c para Ranking C)
+    if embalagem == 1:
         min_floor = min_piso_unitario
         regra_minimo = f'UNITARIO_PISO_{int(min_piso_unitario)}'
+    elif is_rank_c:
+        min_floor = 0.40 * embalagem
+        regra_minimo = 'RANK_C_PISO_40_EMBALAGEM'
     else:
         min_floor = 0.60 * embalagem
         regra_minimo = 'PISO_60_EMBALAGEM'
@@ -263,13 +256,12 @@ def calcular_min_max(row, dias_relatorio, capacidade_lookup, dias_seguranca_look
                 capacity = int(round((sum(caps) / len(caps)) * 1.25))
                 usa_semelhanca = True
 
-    # Regra 18 / Exposição por Ranking (exposicao_ranking.json): reduz capacidade de gôndola conforme o Ranking ABC
+    # Exposição por Ranking (exposicao_ranking.json): reduz capacidade de gôndola conforme o Ranking ABC
     if capacity is not None and capacity > 0:
-        default_fator = 0.80 if is_rank_c else 1.0
         if exposicao_ranking_lookup:
-            fator_exposicao = float(exposicao_ranking_lookup.get(rank_produto, default_fator))
+            fator_exposicao = float(exposicao_ranking_lookup.get(rank_produto, 1.0))
         else:
-            fator_exposicao = default_fator
+            fator_exposicao = 1.0
         if 0 < fator_exposicao < 1.0:
             capacity = max(1, int(math.ceil(capacity * fator_exposicao)))
 
@@ -909,40 +901,32 @@ def processar_calculos():
 
     df['DIAS_ESTOQUE'] = df.apply(_calc_dias_estoque, axis=1)
     
-    # 4. Aplicar Filtro de Diferença Mínima (>= 5 unidades no mínimo, ou sobreposição da Regra 18 para Ranking C)
+    # 4. Aplicar Filtro de Diferença Mínima (>= 5 unidades no mínimo)
     print("Filtrando alterações irrelevantes (< 5 unidades de diferença no mínimo)...")
     df['MINIMO'] = _to_numeric(df['MINIMO']).fillna(0).astype(int)
     df['MAXIMO'] = _to_numeric(df['MAXIMO']).fillna(0).astype(int)
     df['QUANTIDADE_ESTOQUE_MINIMO'] = _to_numeric(df['QUANTIDADE_ESTOQUE_MINIMO']).fillna(0).astype(int)
     df['QUANTIDADE_ESTOQUE_MAXIMO'] = _to_numeric(df['QUANTIDADE_ESTOQUE_MAXIMO']).fillna(0).astype(int)
 
-    # Piso de exclusão dinâmica por loja, embalagem e Ranking C (Regra 18)
+    # Piso de exclusão dinâmica por loja, embalagem e Ranking C (Regra 18c)
     def _get_min_floor_row(row):
         emb = int(row['EMBL_TRANSFERENCIA_NUM'])
-        if str(row.get('RANK', '')).strip().upper().startswith('C'):
-            if emb == 1:
-                return 3.0
-            return float(math.ceil(0.40 * emb))
         c_emp = str(int(float(str(row['CODIGO_EMPRESA']).strip())))
         regras_l = lojas_especiais_lookup.get(c_emp, {})
         if emb == 1:
             return float(regras_l.get('min_piso_unitario', 5.0))
+        if str(row.get('RANK', '')).strip().upper().startswith('C'):
+            return float(math.ceil(0.40 * emb))
         return math.ceil(0.60 * emb)
 
     min_floor_series = df.apply(_get_min_floor_row, axis=1)
     diff_min = (df['MINIMO'] - df['QUANTIDADE_ESTOQUE_MINIMO']).abs()
-    is_rank_c_series = df['RANK'].fillna('').astype(str).str.strip().str.upper().str.startswith('C')
-    mudou_rank_c = is_rank_c_series & (
-        (df['MINIMO'] != df['QUANTIDADE_ESTOQUE_MINIMO'])
-        | (df['MAXIMO'] != df['QUANTIDADE_ESTOQUE_MAXIMO'])
-    )
 
     # Condição de manutenção da linha:
     # - Diferença do mínimo >= 5 unidades
     # - Ou mínimo atual zerado
     # - Ou mínimo atual violando o piso obrigatório da loja/embalagem
     # - Ou mínimo atual violando a paridade da embalagem (embalagem par -> mínimo par; embalagem ímpar -> mínimo ímpar)
-    # - Ou produto Ranking C com alteração calculada pela Regra 18 (sobrepondo a Regra 12)
     emb_par_orig = (df['EMBL_TRANSFERENCIA_NUM'] % 2 == 0)
     min_orig_impar = (df['QUANTIDADE_ESTOQUE_MINIMO'] % 2 != 0)
     violou_paridade_orig = (emb_par_orig & min_orig_impar) | ((~emb_par_orig) & (~min_orig_impar))
@@ -952,7 +936,6 @@ def processar_calculos():
         | (df['QUANTIDADE_ESTOQUE_MINIMO'] == 0)
         | (df['QUANTIDADE_ESTOQUE_MINIMO'] < min_floor_series)
         | violou_paridade_orig
-        | mudou_rank_c
     )
     df = df[manter].copy()
 
