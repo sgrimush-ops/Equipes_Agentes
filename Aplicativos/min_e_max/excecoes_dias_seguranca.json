@@ -29,7 +29,7 @@
     "termos_todos": [],
     "termos_excluir": [],
     "modo": "fixo",
-    "dias": 2
+    "dias": 1
   },
   {
     "ativo": true,
@@ -59,7 +59,7 @@
     "termos_todos": [],
     "termos_excluir": [],
     "modo": "fixo",
-    "dias": 2
+    "dias": 1
   },
   {
     "ativo": true,
@@ -127,5 +127,52 @@
     "termos_excluir": [],
     "modo": "fixo",
     "dias": 6
+  },
+  {
+    "ativo": true,
+    "descricao": "Todas as lojas - pessego compota (1 dias fixos)",
+    "lojas": [
+      "*"
+    ],
+    "departamento": "MERCEARIA",
+    "prefixos": [
+      "PESSEGO"
+    ],
+    "termos_todos": [],
+    "termos_excluir": [],
+    "modo": "fixo",
+    "dias": 1
+  },
+  {
+    "ativo": true,
+    "descricao": "Todas as lojas - abacaxi (1 dias fixos)",
+    "lojas": [
+      "*"
+    ],
+    "departamento": "MERCEARIA",
+    "prefixos": [
+      "ABACAXI"
+    ],
+    "termos_todos": [],
+    "termos_excluir": [],
+    "modo": "fixo",
+    "dias": 1
+  },
+  {
+    "ativo": true,
+    "descricao": "Todas as lojas - salada frutas (1 dias fixos)",
+    "lojas": [
+      "*"
+    ],
+    "departamento": "MERCEARIA",
+    "prefixos": [
+      "SALADA"
+    ],
+    "termos_todos": [
+      "FRUTA"
+    ],
+    "termos_excluir": [],
+    "modo": "fixo",
+    "dias": 1
   }
 ]

@@ -4,7 +4,7 @@ Este documento registra as lições aprendidas, padrões arquiteturais e correç
 
 ---
 
-## 📅 Data de Atualização: 17/10/2026
+## 📅 Data de Atualização: 29/12/2026
 
 ---
 
@@ -84,3 +84,17 @@ Ao acionar a transição para o GAM ("4º Botão: Abrir GAM e Fechar Painel de A
    - Isso garante que quando o `app_apoio.py` invocar `self.root.destroy()`, o processo do `gam.py` continue executando de forma independente na máquina do usuário sem ser terminado junto com o processo pai.
 2. **Segurança de Execução Ativa**:
    - Antes de fechar, o sistema verifica se há rotinas de dados em andamento (`self.is_running`) e solicita confirmação explícita do usuário para evitar perda de processamento em andamento.
+
+---
+
+## 📈 6. Padrão de Exportação da Planilha Final `ajustepp.xlsx` (`1-min_max.py`)
+
+Ao exportar a planilha final `ajustepp.xlsx` após todos os cálculos em `1-min_max.py` (`_exportar_excel_formatado`):
+1. **Última Coluna de Variação Percentual (`PERC_VARIACAO_MINIMO`)**:
+   - Calcula a variação percentual entre o mínimo anterior (`QUANTIDADE_ESTOQUE_MINIMO`) e o novo mínimo calculado (`MINIMO`): `(MINIMO - QUANTIDADE_ESTOQUE_MINIMO) / QUANTIDADE_ESTOQUE_MINIMO`.
+   - Tratamento seguro de divisão por zero: quando ambos são `0`, grava `0.00%`; quando o mínimo anterior é `0` e o novo é `> 0`, deixa a célula vazia (`NaN`).
+   - Aplicada formatação numérica `0.00%` no Excel via `openpyxl`.
+2. **Filtro Automático e Painéis Congelados**:
+   - Utilizar `pd.ExcelWriter(..., engine='openpyxl')` para configurar na aba `Sheet1`:
+     - `ws.freeze_panes = 'A2'` (mantém a primeira linha com os cabeçalhos congelada).
+     - `ws.auto_filter.ref = ws.dimensions` (ativa o filtro automático em todas as colunas).

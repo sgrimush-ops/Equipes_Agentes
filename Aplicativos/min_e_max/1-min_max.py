@@ -1163,18 +1163,40 @@ def processar_calculos():
         else:
             print("=> Filtro de Ranking: Todos (A, B e C) mantidos.")
         
+    # Adiciona última coluna com percentual de crescimento/redução do mínimo anterior para o novo mínimo
+    if 'MINIMO' in df_export.columns and 'QUANTIDADE_ESTOQUE_MINIMO' in df_export.columns:
+        min_novo_num = pd.to_numeric(df_export['MINIMO'], errors='coerce')
+        min_ant_num = pd.to_numeric(df_export['QUANTIDADE_ESTOQUE_MINIMO'], errors='coerce')
+        perc_var = pd.Series(float('nan'), index=df_export.index, dtype='float64')
+        mask_pos = min_ant_num > 0
+        perc_var.loc[mask_pos] = (min_novo_num.loc[mask_pos] - min_ant_num.loc[mask_pos]) / min_ant_num.loc[mask_pos]
+        mask_zero_zero = (min_ant_num == 0) & (min_novo_num == 0)
+        perc_var.loc[mask_zero_zero] = 0.0
+        df_export['PERC_VARIACAO_MINIMO'] = perc_var
+
     # Ordena pelo código do produto e depois pela empresa
     if 'CODIGO_PRODUTO' in df_export.columns and 'EMPRESA' in df_export.columns:
         df_export = df_export.sort_values(by=['CODIGO_PRODUTO', 'EMPRESA'], ascending=[True, True])
     
+    def _exportar_excel_formatado(df_dados, caminho_arquivo):
+        with pd.ExcelWriter(caminho_arquivo, engine='openpyxl') as writer:
+            df_dados.to_excel(writer, index=False, sheet_name='Sheet1')
+            ws = writer.sheets['Sheet1']
+            ws.freeze_panes = 'A2'
+            if ws.max_row >= 1 and ws.max_column >= 1:
+                ws.auto_filter.ref = ws.dimensions
+            if 'PERC_VARIACAO_MINIMO' in df_dados.columns:
+                col_idx = list(df_dados.columns).index('PERC_VARIACAO_MINIMO') + 1
+                for row_idx in range(2, ws.max_row + 1):
+                    cell = ws.cell(row=row_idx, column=col_idx)
+                    if cell.value is not None:
+                        cell.number_format = '0.00%'
+
     print("Exportando os resultados para 'ajustepp.xlsx'...")
     arquivo_saida = Path('ajustepp.xlsx')
 
     try:
-        df_export.to_excel(
-            arquivo_saida,
-            index=False,
-        )
+        _exportar_excel_formatado(df_export, arquivo_saida)
     except PermissionError:
         arquivo_saida = Path(
             f"resultado_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
@@ -1183,10 +1205,7 @@ def processar_calculos():
             "Aviso: 'ajustepp.xlsx' está em uso. "
             f"Exportando em '{arquivo_saida.name}'."
         )
-        df_export.to_excel(
-            arquivo_saida,
-            index=False,
-        )
+        _exportar_excel_formatado(df_export, arquivo_saida)
     
     print("\n[SUCESSO] Trabalho finalizado com sucesso!")
     # Mover ajustepp.xlsx para a pasta bd_entrada, dentro da pasta GAM

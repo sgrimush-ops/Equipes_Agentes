@@ -113,3 +113,9 @@ WHERE B.NROEMPRESA IN (#LT1)
   1. Converta a lista digitada em `:LT1` em uma expressao regular limpa de espacos e virgulas extras com `TRIM('|' FROM REGEXP_REPLACE(:LT1, '[^0-9]+', '|'))`.
   2. Delimite a expressao regular com fronteiras nao-numericas `(^|[^0-9])(...)([^0-9]|$)` para garantir que `423` nao de falso positivo em `423533` ou em valores monetarios.
   3. Se a `OBSERVACAO` vier de nivel de item (`I.OBSERVACAO`) em uma CTE agrupada por nota (`GROUP BY N.SEQNF...`), aplique o filtro no **`HAVING`** sobre o `MAX(...)` para nao amputar itens sem observacao do somatorio financeiro da nota.
+
+
+## Proibicao de virgulas em SQL de listas `LSx` e uso de `LTx` multi-valor com `TRANSLATE(UPPER(...))`
+- **Quebra por virgula em `LSx`:** O componente de lista (`LSx`) da Consulta Criacao do Consinco divide o texto nas virgulas quando ha funcoes como `REGEXP_LIKE(col, 'A|B', 'i')` ou `NOT IN ('A', 'B')`, exibindo os fragmentos da propria SQL no ComboBox. Nunca utilize virgulas dentro do SQL de uma `LSx`.
+- **Substituicao por `LTx` multi-valor com sentinela `0`:** Quando houver multiplos valores ou exclusoes que ultrapassem 145 caracteres na `LSx`, utilize `LTx` (Literal) com `0` para todos e `INSTR` delimitado por virgulas.
+- **Ordem obrigatoria `TRANSLATE(UPPER(...))`:** Sempre aplique `UPPER(...)` **por dentro** de `TRANSLATE(..., 'ÁÉÍÓÚÀÈÌÒÙÃÕÂÊÎÔÛÇ', 'AEIOUAEIOUAOAEIOUC')`, pois aplicar `UPPER` por fora deixa minusculas acentuadas (ex.: `não alimentos`) sem conversao.

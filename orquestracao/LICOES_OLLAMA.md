@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `279`
-- **Total de Lições Ensinadas pela IA Online**: `51`
-- **Última Atualização**: `29/12/2026 12:09:43`
+- **Total de Tarefas Executadas pelo Ollama**: `281`
+- **Total de Lições Ensinadas pela IA Online**: `52`
+- **Última Atualização**: `29/12/2026 16:56:40`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -317,3 +317,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **Usar CTE PRECOS materializada cruzando MRL_PRODEMPSEG com MAX_EMPRESA (S.NROSEGMENTO = ME.NROSEGMENTOPRINC) e MAD_FAMSEGMENTO (S.QTDEMBALAGEM = NVL(FS.PADRAOEMBVENDA, 1)), agrupando por (SEQPRODUTO, NROEMPRESA) com MAX(ROUND(NVL(NULLIF(S.PRECOVALIDPROMOC, 0), S.PRECOVALIDNORMAL), 2)) AS PRECO e MAX(CASE WHEN NVL(S.PRECOVALIDPROMOC, 0) > 0 THEN 'P' END) AS PROMOCAO.**
 - ❌ **Como NÃO fazer**: `Cruzar MRL_PRODEMPSEG sem filtrar NROSEGMENTOPRINC e PADRAOEMBVENDA ou sem agrupar por loja/produto.`
 - ✅ **Como FAZER**: `CTE PRECOS com /*+ MATERIALIZE */ filtrando NROSEGMENTO = ME.NROSEGMENTOPRINC e QTDEMBALAGEM = NVL(FS.PADRAOEMBVENDA, 1) e GROUP BY S.SEQPRODUTO, S.NROEMPRESA.`
+
+### 📌 Lição #52 — Categoria: `VAR_F7` (2026-12-29 16:56:40)
+- **Erro Identificado na Revisão**: Lista LSx do Consinco quebra o SQL nas virgulas dentro do ComboBox e estoura 145 caracteres com multiplos filtros; TRANSLATE antes do UPPER falha em minusculas acentuadas
+- **Regra Definitiva Aprendida**: **1) Nunca usar virgulas (REGEXP_LIKE, NOT IN) no SQL de listas LSx do Consinco pois o Delphi faz split por virgula; 2) Quando houver multiplos valores ou exclusoes, preferir LTx com sentinela 0 e INSTR; 3) Aplicar UPPER sempre por dentro de TRANSLATE(UPPER(col), ...)**
+- ❌ **Como NÃO fazer**: `REGEXP_LIKE(CATEGORIA,'ALMO|SERV','i') em LS1 ou UPPER(TRANSLATE(:LT1, ...))`
+- ✅ **Como FAZER**: `Usar LTx com NVL(TRIM(:LT1),'0')='0' OR INSTR(','||REPLACE(TRANSLATE(UPPER(:LT1),'ÁÉÍÓÚÀÈÌÒÙÃÕÂÊÎÔÛÇ','AEIOUAEIOUAOAEIOUC'),' ','')||',', ','||REPLACE(TRANSLATE(UPPER(TRIM(COL)),'ÁÉÍÓÚÀÈÌÒÙÃÕÂÊÎÔÛÇ','AEIOUAEIOUAOAEIOUC'),' ','')||',')>0`
