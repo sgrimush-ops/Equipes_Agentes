@@ -7,6 +7,7 @@ import json
 import cv2
 import numpy as np
 from pynput import keyboard
+from pynput.keyboard import Controller as PynKeyboard
 from pynput.mouse import Button as PynButton, Controller as PynMouse
 try:
     from familia_cleaner import FamiliaDescriptionCleaner
@@ -27,6 +28,7 @@ class MixProcessor:
         self.coords = self.load_coordinates()
         self.familia_cleaner = FamiliaDescriptionCleaner()
         self._mouse = PynMouse()  # Cliques via pynput para paridade DPI (Regra 65)
+        self._keyboard = PynKeyboard()  # Digitação direta sem overhead do pyautogui.PAUSE
         self._ocr_engine = None
         self.store_list = [
             "001", "002", "003", "004", "005", "006", "007", "008", 
@@ -729,10 +731,11 @@ class MixProcessor:
 
         time.sleep(0.1)
 
-    def _click(self, coord):
+    def _click(self, coord, delay=0.02):
         """Clique preciso via pynput (anti-DPI offset). Coordenadas devem vir de pynput.Listener."""
         self._mouse.position = (coord[0], coord[1])
-        time.sleep(0.02)
+        if delay > 0:
+            time.sleep(delay)
         self._mouse.click(PynButton.left)
 
     def load_coordinates(self):
@@ -1299,11 +1302,13 @@ class MixProcessor:
                         except Exception as e_tm:
                             print(f"[MixProcessor] Aviso Template Matching loja {loja_str}: {e_tm}")
                     
-                    # Mecânica de Clique via pynput (Regra 65 anti-DPI)
-                    self._click(self.coords[f"loja_{loja_str}"])
-                    time.sleep(0.04) # Intervalo seguro para o Delphi focar a célula
-                    pyautogui.press('a' if status == "A" else 'i', presses=2, interval=0.03)
-                    time.sleep(0.02)
+                    # Mecânica de Clique via pynput (Regra 65 anti-DPI) - modo rápido
+                    self._click(self.coords[f"loja_{loja_str}"], delay=0.008)
+                    time.sleep(0.02) # Intervalo mínimo seguro para o Delphi focar a célula
+                    tecla = 'a' if status == "A" else 'i'
+                    self._keyboard.tap(tecla)
+                    time.sleep(0.012)
+                    self._keyboard.tap(tecla)
                     alterou_alguma_loja = True
 
                 if not alterou_alguma_loja:
