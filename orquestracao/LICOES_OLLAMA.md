@@ -1,8 +1,8 @@
 # 🧠 Memória de Aprendizado Contínuo — IA Local (Ollama)
 
-- **Total de Tarefas Executadas pelo Ollama**: `281`
-- **Total de Lições Ensinadas pela IA Online**: `52`
-- **Última Atualização**: `29/12/2026 16:56:40`
+- **Total de Tarefas Executadas pelo Ollama**: `282`
+- **Total de Lições Ensinadas pela IA Online**: `53`
+- **Última Atualização**: `31/12/2026 09:37:35`
 
 > Este arquivo é sincronizado automaticamente pelo `executor_ia.py`. Toda lição registrada aqui é injetada no prompt de sistema do Ollama para evitar que erros corrigidos pela IA Online se repitam.
 
@@ -323,3 +323,9 @@ WHERE NROEMPRESA = 1`
 - **Regra Definitiva Aprendida**: **1) Nunca usar virgulas (REGEXP_LIKE, NOT IN) no SQL de listas LSx do Consinco pois o Delphi faz split por virgula; 2) Quando houver multiplos valores ou exclusoes, preferir LTx com sentinela 0 e INSTR; 3) Aplicar UPPER sempre por dentro de TRANSLATE(UPPER(col), ...)**
 - ❌ **Como NÃO fazer**: `REGEXP_LIKE(CATEGORIA,'ALMO|SERV','i') em LS1 ou UPPER(TRANSLATE(:LT1, ...))`
 - ✅ **Como FAZER**: `Usar LTx com NVL(TRIM(:LT1),'0')='0' OR INSTR(','||REPLACE(TRANSLATE(UPPER(:LT1),'ÁÉÍÓÚÀÈÌÒÙÃÕÂÊÎÔÛÇ','AEIOUAEIOUAOAEIOUC'),' ','')||',', ','||REPLACE(TRANSLATE(UPPER(TRIM(COL)),'ÁÉÍÓÚÀÈÌÒÙÃÕÂÊÎÔÛÇ','AEIOUAEIOUAOAEIOUC'),' ','')||',')>0`
+
+### 📌 Lição #53 — Categoria: `SQL` (2026-12-31 09:37:35)
+- **Erro Identificado na Revisão**: Falso positivo de STATUS_ITEM = A - ATIVO quando o saldo restante do pedido foi cancelado em MSU_PSITEMRECEBIDO.QTDCANCELADA
+- **Regra Definitiva Aprendida**: **Sempre somar SUM(NVL(L.QTDCANCELADA, 0)) em MSU_PSITEMRECEBIDO e calcular SALDO_PENDENTE = GREATEST(PEDIDA - ATENDIDA - CANCELADA, 0); se ATENDIDA + CANCELADA >= PEDIDA e CANCELADA > 0, classificar como L - ENC. CANC (ou C - CANCELADO se ATENDIDA = 0), mesmo que MSU_PSITEMRECEBER.STATUSITEM esteja A**
+- ❌ **Como NÃO fazer**: `CASE I.STATUSITEM WHEN 'A' THEN 'A - ATIVO' ... END AS STATUS_ITEM (sem somar QTDCANCELADA)`
+- ✅ **Como FAZER**: `SUM(NVL(L.QTDCANCELADA, 0)) AS QUANTIDADE_CANCELADA e CASE avaliando ATENDIDA + CANCELADA >= PEDIDA -> 'L - ENC. CANC'`

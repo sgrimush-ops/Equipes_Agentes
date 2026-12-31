@@ -71,3 +71,23 @@ Para permitir que o usuário filtre pedidos cuja data limite de recebimento seja
 AND (:DT3 IS NULL OR TRUNC(P.DTALIMITERECEBTO) <= TRUNC(:DT3))
 ```
 Aplicado diretamente na primeira CTE materializada (`CAPA_PEDIDOS`), garantindo máxima performance de corte inicial.
+
+---
+
+## 5. Encerramento Parcial por Cancelamento de Saldo (`MSU_PSITEMRECEBIDO.QTDCANCELADA`) vs. `STATUSITEM = 'A'`
+
+### O Problema (Falso Positivo de Item Ativo):
+No Consinco, quando um item de pedido é recebido parcialmente (ex.: `0,600` kg de `5,000` kg solicitados) e o saldo restante (`4,400` kg) é cancelado na `MSU_PSITEMRECEBIDO` (por exemplo pelo robô `JOBAUTOM` ao vencer a data limite ou manualmente), o saldo pendente passa a ser **`0,000`** e o item sai das pendências de recebimento. **Porém, `MSU_PSITEMRECEBER.STATUSITEM` frequentemente permanece `'A'` no banco.**
+
+### A Solução Obrigatória:
+1. Somar `SUM(NVL(L.QTDCANCELADA, 0)) AS QUANTIDADE_CANCELADA` na CTE `ITENS_RECEBIDOS` (`MSU_PSITEMRECEBIDO`).
+2. Calcular `SALDO_PENDENTE = GREATEST(QUANTIDADE_PEDIDA - QUANTIDADE_ATENDIDA - QUANTIDADE_CANCELADA, 0)`.
+3. Classificar `STATUS_ITEM` considerando também as quantidades:
+   - `'C - CANCELADO'` quando `STATUSITEM = 'C'` ou (`QUANTIDADE_ATENDIDA = 0` e `QUANTIDADE_CANCELADA >= QUANTIDADE_PEDIDA`).
+   - `'L - LIQUIDADO'` quando `STATUSITEM = 'L'` ou `QUANTIDADE_ATENDIDA >= QUANTIDADE_PEDIDA`.
+   - `'L - ENC. CANC'` quando `QUANTIDADE_ATENDIDA + QUANTIDADE_CANCELADA >= QUANTIDADE_PEDIDA` e `QUANTIDADE_CANCELADA > 0`.
+   - `'P - PARCIAL'` ou `'A - ATIVO'` apenas quando ainda há saldo pendente.
+4. Para filtrar `STATUS_ITEM` via `:LS3` no `Var - F7` (<= 145 caracteres, 142 chars):
+```sql
+SELECT DECODE(LEVEL,1,'TODOS',2,'A - ATIVO',3,'P - PARCIAL',4,'L - LIQUIDADO',5,'L - ENC. CANC',6,'C - CANCELADO') FROM DUAL CONNECT BY LEVEL<=6
+```

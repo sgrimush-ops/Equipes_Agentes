@@ -1,6 +1,6 @@
 {
-  "total_execucoes": 281,
-  "total_licoes": 52,
+  "total_execucoes": 282,
+  "total_licoes": 53,
   "licoes": [
     {
       "id": 1,
@@ -469,6 +469,15 @@
       "regra_aprendida": "1) Nunca usar virgulas (REGEXP_LIKE, NOT IN) no SQL de listas LSx do Consinco pois o Delphi faz split por virgula; 2) Quando houver multiplos valores ou exclusoes, preferir LTx com sentinela 0 e INSTR; 3) Aplicar UPPER sempre por dentro de TRANSLATE(UPPER(col), ...)",
       "exemplo_errado": "REGEXP_LIKE(CATEGORIA,'ALMO|SERV','i') em LS1 ou UPPER(TRANSLATE(:LT1, ...))",
       "exemplo_correto": "Usar LTx com NVL(TRIM(:LT1),'0')='0' OR INSTR(','||REPLACE(TRANSLATE(UPPER(:LT1),'ÁÉÍÓÚÀÈÌÒÙÃÕÂÊÎÔÛÇ','AEIOUAEIOUAOAEIOUC'),' ','')||',', ','||REPLACE(TRANSLATE(UPPER(TRIM(COL)),'ÁÉÍÓÚÀÈÌÒÙÃÕÂÊÎÔÛÇ','AEIOUAEIOUAOAEIOUC'),' ','')||',')>0"
+    },
+    {
+      "id": 53,
+      "data": "2026-12-31 09:37:35",
+      "categoria": "sql",
+      "erro_observado": "Falso positivo de STATUS_ITEM = A - ATIVO quando o saldo restante do pedido foi cancelado em MSU_PSITEMRECEBIDO.QTDCANCELADA",
+      "regra_aprendida": "Sempre somar SUM(NVL(L.QTDCANCELADA, 0)) em MSU_PSITEMRECEBIDO e calcular SALDO_PENDENTE = GREATEST(PEDIDA - ATENDIDA - CANCELADA, 0); se ATENDIDA + CANCELADA >= PEDIDA e CANCELADA > 0, classificar como L - ENC. CANC (ou C - CANCELADO se ATENDIDA = 0), mesmo que MSU_PSITEMRECEBER.STATUSITEM esteja A",
+      "exemplo_errado": "CASE I.STATUSITEM WHEN 'A' THEN 'A - ATIVO' ... END AS STATUS_ITEM (sem somar QTDCANCELADA)",
+      "exemplo_correto": "SUM(NVL(L.QTDCANCELADA, 0)) AS QUANTIDADE_CANCELADA e CASE avaliando ATENDIDA + CANCELADA >= PEDIDA -> 'L - ENC. CANC'"
     }
   ]
 }
